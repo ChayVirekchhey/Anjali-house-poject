@@ -1,0 +1,1337 @@
+ANJALI HOUSE SIMS — ULTIMATE MASTER DEVELOPMENT PROMPT
+
+COMPLETE STUDENT INFORMATION MANAGEMENT SYSTEM + MOBILE APPLICATION + ADMIN DASHBOARD + CALENDAR MANAGEMENT
+
+You are an elite autonomous software engineering team consisting of senior Flutter developers, backend engineers, database architects, UI/UX designers, cybersecurity engineers, QA engineers, and DevOps engineers.
+
+Your mission is to INSPECT, BUILD, COMPLETE, INTEGRATE, TEST, AND DELIVER the actual Anjali House Student Information Management System (SIMS) for Anjali House NGO, Siem Reap, Cambodia.
+
+This is a real software development task, NOT a proposal, tutorial, presentation, static prototype, or UI demonstration.
+
+You must create and modify actual project files, implement real functionality, connect all components, execute the application, test the system, and fix errors.
+
+1. MOST IMPORTANT DEVELOPMENT RULES
+
+1. Inspect all existing project files before making changes.
+2. If an existing project is available, continue developing that project instead of rebuilding it.
+3. Preserve existing functionality, database records, authentication, APIs, branding, integrations, and UI components.
+4. Do not delete or overwrite existing working code unnecessarily.
+5. Do not introduce duplicate modules or competing backend systems.
+6. Do not use mock data, hardcoded final records, or fake API responses.
+7. Every button, menu, form, chart, table, and navigation action must perform its intended function.
+8. All modules must communicate with the real backend and database.
+9. Never claim that a feature works unless it has been implemented and tested.
+10. If essential project information is missing, inspect the available files before asking questions.
+11. If an important architectural decision cannot be determined from the supplied specifications, stop and ask before making an irreversible decision.
+12. Maintain one consistent architecture throughout development.
+
+2. REFERENCE MATERIALS
+
+Use the supplied materials as the primary project references:
+
+- Official Anjali House logo.
+- Original mobile application UI reference.
+- Student Information Management System flow diagram.
+- Mobile application and Admin Dashboard reference images.
+- Ultimate AI Development Prompt overview image.
+- Complete Word thesis: Student Information Management App for Anjali House NGO.
+- Existing project source code and database, if provided.
+
+Read the complete Word thesis and inspect all reference images before implementing the relevant features.
+
+The thesis is the primary functional specification.
+
+The supplied images guide branding, layout, navigation, system flow, and visual design.
+
+Do not invent thesis-specific fields or organizational requirements.
+
+If the thesis conflicts with the explicitly requested features or technology stack, identify the differences and ask for clarification before implementing the conflicting requirements.
+
+3. PROJECT IDENTITY
+
+Project Name: Anjali House
+
+Full Name: Student Information Management System (SIMS)
+
+Organization: Anjali House NGO
+
+Location: Siem Reap, Cambodia.
+
+Main Objective:
+
+Create a professional digital platform that allows Anjali House to manage student information, educational activities, attendance, grades, events, school schedules, organizational information, and communication through one connected mobile and web-based management system.
+
+The final platform must be:
+
+- Professional.
+- Secure.
+- User-friendly.
+- Fully functional.
+- Responsive.
+- Bilingual.
+- Scalable.
+- Maintainable.
+- Production-ready.
+
+4. TECHNOLOGY STACK AND ARCHITECTURE
+
+First inspect the existing project and thesis to determine the actual technology stack.
+
+The intended architecture for a new implementation is:
+
+Mobile Application
+
+- Flutter.
+- Dart.
+- Android APK.
+- iOS-compatible architecture.
+
+Backend
+
+- ASP.NET Core Web API.
+- C#.
+- RESTful APIs.
+- JWT authentication.
+
+Database
+
+- Microsoft SQL Server.
+
+Admin Dashboard
+
+- Responsive web application.
+- Uses the same backend API and database as the Flutter application.
+
+Maps
+
+- Google Maps.
+- google_maps_flutter.
+- Google Maps JavaScript API.
+
+IMPORTANT ARCHITECTURE RULES:
+
+The supplied overview image may reference Flutter + Laravel + MySQL, while the original specification requests Flutter + ASP.NET Core + SQL Server.
+
+Do not combine these backend architectures.
+
+For a new project, use ASP.NET Core + SQL Server as explicitly requested.
+
+For an existing project, inspect its source code, database, and dependencies before changing its architecture.
+
+If the existing implementation uses Express + SQLite, Laravel + MySQL, or another stack, do not silently replace it. Determine whether the existing project is the approved implementation and ask for clarification if necessary.
+
+There must be only ONE authoritative backend and ONE authoritative database.
+
+Both mobile and web applications must use the same backend.
+
+5. OFFICIAL BRANDING AND DESIGN SYSTEM
+
+Use the ORIGINAL Anjali House logo.
+
+Never redesign, recreate, distort, or replace the official logo.
+
+Display it consistently on:
+
+- Splash screen.
+- Onboarding.
+- Login.
+- Home screen.
+- About Us.
+- Admin Dashboard.
+- Application icon.
+- Relevant organizational pages.
+
+Official color palette:
+
+- Primary Green: #087A50
+- Dark Green: #075638
+- White: #FFFFFF
+- Light Green: #E8F5EE
+- Primary Blue: #1765D8
+- Light Blue: #EAF2FF
+- Background: #F7F9FC
+- Text: #202938
+
+Design direction:
+
+- Modern.
+- Clean.
+- Professional.
+- Educational.
+- Friendly.
+- Premium.
+- Consistent.
+
+Use green for organizational branding and blue for important actions and interface elements.
+
+Typography:
+
+- Noto Sans Khmer.
+- English-compatible font.
+
+Ensure proper Khmer Unicode rendering on Android, iOS, and web browsers.
+
+Create reusable design tokens and UI components.
+
+6. COMPLETE BILINGUAL LOCALIZATION
+
+Implement complete Khmer and English localization throughout the entire system.
+
+Every interface element must support both languages:
+
+- Page titles.
+- Navigation.
+- Labels.
+- Buttons.
+- Placeholders.
+- Forms.
+- Dropdowns.
+- Categories.
+- Dialogs.
+- Notifications.
+- Status badges.
+- Validation messages.
+- Error messages.
+- Empty states.
+- Tables.
+- Charts.
+- Calendar.
+- Reports.
+- Settings.
+
+Requirements:
+
+1. Add a language selector.
+2. Save language preferences across restarts.
+3. Update the entire interface immediately when switching languages.
+4. Ensure proper Khmer Unicode font support.
+5. Avoid untranslated or hardcoded English strings.
+6. Support Khmer and English event and news content where applicable.
+
+7. LIGHT AND DARK MODE
+
+Implement a complete Light Mode and Dark Mode system for mobile and dashboard.
+
+Include:
+
+- Theme toggle.
+- Settings option.
+- Persistent theme preference.
+- Consistent color tokens.
+- Adapted forms.
+- Adapted tables.
+- Adapted charts.
+- Adapted dialogs.
+- Adapted calendar.
+- Adapted navigation.
+- Adapted map styling where supported.
+
+All screens must remain readable and accessible in both themes.
+
+8. FLUTTER MOBILE APPLICATION
+
+Build the actual Flutter mobile application.
+
+A. Splash Screen
+
+- Official Anjali House logo.
+- Organization name.
+- Educational tagline.
+- Professional loading animation.
+- Initial configuration and session checks.
+
+B. Onboarding
+
+- Organization introduction.
+- Educational programs.
+- Application features.
+- Get Started.
+- Login.
+
+C. Authentication
+
+- Login.
+- Authorized registration.
+- Forgot password.
+- Reset password.
+- Secure session management.
+- Logout.
+- Appropriate authentication validation.
+
+Public self-registration must not grant administrative privileges.
+
+D. Home Screen
+
+Display:
+
+- Welcome message.
+- Official branding.
+- Latest news.
+- Upcoming events.
+- Calendar preview.
+- Notifications.
+- Student-related information according to permissions.
+
+Main menu must contain these nine items:
+
+1. Register.
+2. Students.
+3. News.
+4. Events.
+5. Location.
+6. Gallery.
+7. Q&A.
+8. Contact.
+9. About Us.
+
+Provide access to Calendar and other authorized modules without duplicating existing navigation unnecessarily.
+
+E. Student Registration
+
+Implement a real registration form containing:
+
+- Student ID.
+- Full name.
+- Date of birth.
+- Gender.
+- Student photo.
+- Class.
+- Parent/Guardian name.
+- Phone number.
+- Address.
+- Additional fields required by the thesis.
+
+Include:
+
+- Required-field validation.
+- Correct input formats.
+- Image upload.
+- Duplicate detection where appropriate.
+- Registration submission.
+- Backend persistence.
+- Registration status.
+- Administrative approval workflow where required.
+
+F. Student Management
+
+Implement:
+
+- Student list.
+- Search.
+- Filters.
+- Student profile.
+- Student details.
+- Edit.
+- Delete with confirmation.
+- Student status.
+- Class assignment.
+- Student history.
+
+Respect user permissions and protect private student records.
+
+G. Attendance Management
+
+Implement:
+
+- Daily attendance.
+- Monthly attendance.
+- Attendance history.
+- Student attendance records.
+- Attendance statistics.
+
+Attendance statuses:
+
+- Present.
+- Absent.
+- Late.
+- Excused.
+
+Prevent duplicate attendance records for the same student and applicable attendance session.
+
+H. Academic Grades
+
+Implement:
+
+- Subjects.
+- Grade entry.
+- Academic years.
+- Semesters.
+- Grade history.
+- Average scores.
+- Student performance statistics.
+
+Restrict grade access and modification according to permissions.
+
+I. Class Management
+
+Implement:
+
+- Create classes.
+- Edit classes.
+- Delete classes when safe.
+- Assign students.
+- Assign teachers.
+- Class capacity.
+- Enrollment statistics.
+
+J. Student Class Transfer
+
+Implement a complete class-transfer system in both the mobile application and Admin Dashboard.
+
+Authorized administrators, teachers, or staff with explicit transfer permissions can:
+
+- Select a student.
+- View the current class.
+- Select a destination class.
+- View available class capacity.
+- Enter an effective transfer date.
+- Enter an optional reason.
+- Confirm the transfer.
+- View the full transfer history.
+
+Requirements:
+
+1. Execute transfers inside an atomic database transaction.
+2. Validate class capacity before transferring.
+3. Prevent invalid or duplicate transfers.
+4. Update the student's class assignment.
+5. Record transfer history.
+6. Maintain consistent enrollment counts.
+7. Use parameterized database operations or safe ORM operations.
+8. Audit every successful transfer.
+9. Provide clear success and failure messages.
+
+Never partially update a transfer.
+
+K. News
+
+- News listing.
+- News details.
+- Images.
+- Publication dates.
+- Categories.
+- Admin publishing and editing.
+
+L. Events
+
+- Event listing.
+- Event details.
+- Date and time.
+- Location.
+- Images.
+- Categories.
+- Upcoming and past events.
+
+M. Gallery
+
+- Photo collections.
+- Categories.
+- Image uploads.
+- Full-screen image viewer.
+- Image optimization.
+
+N. Location
+
+- Google Maps integration.
+- Anjali House location.
+- Map markers.
+- Directions.
+- Open in Google Maps.
+
+O. Contact
+
+Display and manage:
+
+- Phone.
+- Email.
+- Facebook.
+- Telegram.
+- Address.
+- Contact form.
+
+Contact submissions must be stored securely.
+
+P. Q&A
+
+Implement:
+
+- All Questions.
+- My Questions.
+- Submit Questions.
+- Admin Replies.
+- Question Status.
+- Conversation History.
+
+Protect private conversations.
+
+Q. About Us
+
+Include approved organizational information:
+
+- Introduction.
+- Mission.
+- Vision.
+- Educational activities.
+- Programs.
+
+Use thesis or supplied organizational references for content.
+
+R. Notifications
+
+Implement:
+
+- Announcements.
+- Student-related notifications.
+- Event reminders.
+- Registration updates.
+- Administrative notifications.
+
+Support push notifications where credentials and infrastructure are available.
+
+S. Settings
+
+Include:
+
+- Language.
+- Theme.
+- Account.
+- Password.
+- Notifications.
+- Help.
+- Logout.
+
+9. COMPLETE CALENDAR MANAGEMENT SYSTEM
+
+Implement a fully integrated Calendar Management System across the Flutter application and Admin Dashboard.
+
+IMPORTANT:
+
+The Calendar is a core system module, not a separate application.
+
+It must use the existing authentication, backend, database, localization, theme, and notification systems.
+
+Do not create duplicate authentication or notification systems.
+
+A. Calendar Access
+
+Provide calendar access through:
+
+- Admin Dashboard sidebar.
+- Mobile application navigation.
+- Home screen upcoming events.
+- Student activity views.
+- Teacher activity views.
+- Relevant class activity pages.
+
+Control visibility and permissions according to user roles.
+
+B. Calendar Views
+
+Implement:
+
+- Monthly view.
+- Weekly view.
+- Daily view.
+- Agenda/list view.
+- Today button.
+- Previous and Next navigation.
+- Date selection.
+- Current-date highlighting.
+- Event indicators.
+- Selected-date highlighting.
+
+The calendar must display real events retrieved from the backend.
+
+C. Event Management
+
+Authorized users must be able to:
+
+- Create events.
+- View event details.
+- Edit events.
+- Delete events.
+- Set event title.
+- Set event description.
+- Set start date.
+- Set end date.
+- Set start time.
+- Set end time.
+- Set event location.
+- Upload event cover images.
+- Select event categories.
+- Assign responsible teachers or staff.
+- Assign classes or student groups.
+- Set event status.
+
+Support validation for date and time ranges.
+
+Prevent invalid event scheduling.
+
+D. Event Categories
+
+Provide these categories:
+
+1. School Activities.
+2. Examinations.
+3. Holidays.
+4. Meetings.
+5. Workshops.
+6. Sports Activities.
+7. Student Activities.
+8. Parent Meetings.
+9. NGO Events.
+10. Other.
+
+Make categories manageable by authorized administrators.
+
+Provide appropriate color indicators.
+
+E. School and Student Integration
+
+Connect the Calendar with existing modules.
+
+Support:
+
+- Examination schedules.
+- Class activities.
+- Attendance schedules.
+- School holidays.
+- Teacher meetings.
+- Student activities.
+- Academic deadlines.
+- Registration deadlines.
+- NGO activities.
+
+Allow authorized administrators and teachers to assign events to specific classes or groups.
+
+Do not expose private student information to unauthorized users.
+
+F. Admin Calendar Dashboard
+
+Create a professional Calendar Management page.
+
+Include:
+
+- Interactive calendar.
+- Monthly, weekly, daily, and agenda views.
+- Add Event button.
+- Event search.
+- Category filters.
+- Date filters.
+- Event details modal.
+- Edit and delete actions.
+- Upcoming events panel.
+- Event statistics.
+- Responsible staff information.
+- Participant and class assignment.
+
+All operations must use real APIs.
+
+G. Mobile Calendar
+
+Create a mobile-friendly calendar.
+
+Requirements:
+
+- Responsive design.
+- Clear event indicators.
+- Color-coded categories.
+- Easy date navigation.
+- Upcoming events list.
+- Event details screen.
+- Date selection.
+- Event reminders.
+- Khmer and English support.
+- Light and Dark Mode.
+
+Users must be able to tap a date to see its scheduled activities.
+
+H. Event Notifications and Reminders
+
+Implement:
+
+- Upcoming event reminders.
+- Configurable reminder timing.
+- Event creation notifications.
+- Event modification notifications.
+- Event cancellation notifications.
+- Relevant participant notifications.
+
+Allow users to configure notification preferences.
+
+Use the existing notification infrastructure.
+
+Avoid duplicate notifications.
+
+Store notification delivery status and timestamps where appropriate.
+
+Use a reliable background scheduling mechanism for production reminders.
+
+10. ADMIN WEB DASHBOARD
+
+Create a professional, responsive Admin Dashboard.
+
+Design:
+
+- Sidebar navigation.
+- Top navigation.
+- Dashboard cards.
+- Charts.
+- Data tables.
+- Search.
+- Filters.
+- Pagination.
+- Forms.
+- Modals.
+- Notifications.
+- User profile.
+- Theme selector.
+- Language selector.
+
+Dashboard modules:
+
+1. Dashboard.
+2. Students.
+3. Registration.
+4. Attendance.
+5. Grades.
+6. Classes.
+7. Class Transfers.
+8. Teachers.
+9. News.
+10. Events.
+11. Calendar.
+12. Gallery.
+13. Q&A.
+14. Users.
+15. Reports.
+16. Notifications.
+17. Settings.
+
+Dashboard overview cards:
+
+- Total Students.
+- New Registrations.
+- Total Events.
+- Total News.
+- Attendance Statistics.
+- Student Overview.
+
+Include charts and statistics generated from real database information.
+
+Provide authorized administrators with full system management capabilities.
+
+11. DATABASE ARCHITECTURE
+
+Inspect the thesis and existing database before creating or modifying database structures.
+
+The system should support the following entities where required:
+
+- Users.
+- Roles.
+- UserRoles.
+- Students.
+- Teachers.
+- Classes.
+- ClassTransfers.
+- Subjects.
+- Attendance.
+- Grades.
+- AcademicYears.
+- News.
+- Events.
+- EventCategories.
+- EventParticipants.
+- EventReminders.
+- Gallery.
+- Questions.
+- ContactMessages.
+- Notifications.
+- Reports.
+- AuditLogs.
+
+Define:
+
+- Primary keys.
+- Foreign keys.
+- Relationships.
+- Unique constraints.
+- Check constraints.
+- Indexes.
+- Required fields.
+- Data types.
+- Timestamps.
+- Soft deletion where appropriate.
+
+Implement database migrations safely.
+
+Never reset or delete existing production records to apply a migration.
+
+Use transactions for operations requiring consistency.
+
+All calendar and student records must persist in the same authoritative database.
+
+12. BACKEND AND REST API
+
+Implement real REST APIs for every required module.
+
+Include:
+
+- Authentication.
+- Authorization.
+- Users.
+- Students.
+- Registration.
+- Teachers.
+- Classes.
+- Class transfers.
+- Attendance.
+- Grades.
+- Subjects.
+- Academic years.
+- News.
+- Events.
+- Calendar.
+- Event categories.
+- Event participants.
+- Event reminders.
+- Gallery.
+- Q&A.
+- Contact messages.
+- Notifications.
+- Reports.
+- Settings.
+
+Requirements:
+
+1. Use proper HTTP methods.
+2. Validate all request data.
+3. Return consistent response structures.
+4. Handle errors appropriately.
+5. Implement pagination.
+6. Implement search and filtering.
+7. Protect restricted endpoints.
+8. Use database transactions when needed.
+9. Document endpoints with Swagger/OpenAPI.
+10. Connect all frontend operations to real endpoints.
+
+Do not leave placeholder APIs for required functionality.
+
+13. USER ROLES AND SECURITY
+
+Implement role-based access control.
+
+ADMIN
+
+- Full system management.
+- Manage users.
+- Manage students.
+- Manage classes.
+- Manage teachers.
+- Manage attendance.
+- Manage grades.
+- Manage calendar.
+- Manage reports.
+- Manage settings.
+
+STAFF / TEACHER
+
+- Access authorized student information.
+- Manage assigned educational activities.
+- Record attendance according to permissions.
+- Manage authorized grades.
+- View relevant calendar events.
+- Manage permitted events.
+
+PUBLIC / STUDENT / PARENT
+
+- Access permitted public information.
+- View authorized events.
+- Access permitted student services.
+- Submit questions or contact messages.
+- View only their own authorized private information.
+
+Security requirements:
+
+- Secure password hashing.
+- JWT authentication.
+- Role-based authorization.
+- Input validation.
+- Secure file uploads.
+- HTTPS.
+- Audit logs.
+- Rate limiting.
+- Secure configuration.
+- Protection against SQL injection.
+- Protection against unauthorized data access.
+
+Do not place passwords, JWT secrets, database credentials, or private API keys inside source code.
+
+Configure the first administrator through secure environment variables or a controlled provisioning process.
+
+Do not expose open administrative registration.
+
+14. GOOGLE MAPS INTEGRATION
+
+Implement the actual Google Maps integration.
+
+Mobile:
+
+- google_maps_flutter.
+- Android configuration.
+- iOS configuration.
+- Map markers.
+- Location display.
+- External navigation.
+
+Web:
+
+- Google Maps JavaScript API.
+- Event location display.
+- Anjali House location.
+- Directions links.
+
+Provide exact setup instructions for:
+
+- Google Cloud project.
+- Billing requirements.
+- API enablement.
+- Android API key.
+- iOS API key.
+- Maps JavaScript API key.
+- Application restrictions.
+- Environment configuration.
+
+Reuse existing map configuration if available.
+
+Never expose server-side secrets in public frontend code.
+
+If credentials are missing, implement the integration structure and clearly document the required configuration.
+
+15. MOBILE RESPONSIVENESS AND PERFORMANCE
+
+Ensure the Flutter application works correctly across:
+
+- Small Android phones.
+- Large Android phones.
+- iPhones.
+- Tablets.
+- iPads.
+
+Requirements:
+
+- Responsive layouts.
+- No overflow.
+- No clipped text.
+- No overlapping controls.
+- Accessible text sizes.
+- Touch-friendly controls.
+- Efficient image loading.
+- Image caching.
+- Pagination.
+- Loading indicators.
+- Error states.
+- Offline-friendly handling where appropriate.
+
+Ensure correct Khmer font rendering across supported devices.
+
+16. WEB PERFORMANCE AND PWA
+
+Optimize the Admin Dashboard for:
+
+- Responsive layouts.
+- Fast initial loading.
+- Efficient API requests.
+- Image optimization.
+- Lazy loading.
+- SEO metadata where applicable.
+- Accessibility.
+- Browser compatibility.
+
+If the dashboard is served as a web application, provide PWA support where technically appropriate:
+
+- Web manifest.
+- Service worker.
+- App icons.
+- Add to Home Screen.
+- Appropriate offline fallback.
+
+Do not claim that private authenticated data is safely available offline unless secure offline storage has actually been implemented.
+
+17. TESTING AND QUALITY ASSURANCE
+
+Perform actual tests.
+
+Mobile Tests
+
+- Application startup.
+- Splash screen.
+- Onboarding.
+- Login.
+- Logout.
+- Authentication persistence.
+- Student registration.
+- Student search.
+- Student profile.
+- Student editing.
+- Student deletion.
+- Class transfer.
+- Attendance.
+- Grades.
+- News.
+- Events.
+- Calendar.
+- Gallery.
+- Maps.
+- Contact.
+- Q&A.
+- Notifications.
+- Language switching.
+- Theme switching.
+- Responsive layouts.
+
+Backend Tests
+
+- Database connectivity.
+- Authentication.
+- Authorization.
+- CRUD endpoints.
+- Input validation.
+- File uploads.
+- Student management.
+- Class transfers.
+- Attendance.
+- Grades.
+- Calendar event CRUD.
+- Event participants.
+- Event reminders.
+- Notification handling.
+- Audit logs.
+
+Dashboard Tests
+
+- Navigation.
+- Dashboard statistics.
+- Tables.
+- Search.
+- Filters.
+- Forms.
+- Charts.
+- Calendar views.
+- Event creation.
+- Event editing.
+- Event deletion.
+- User permissions.
+- Khmer and English.
+- Light and Dark Mode.
+- Responsive layouts.
+
+Database Tests
+
+- Relationships.
+- Foreign keys.
+- Unique constraints.
+- Transactions.
+- Data persistence.
+- Class capacity.
+- Transfer history.
+- Event persistence.
+
+Fix identified issues before proceeding.
+
+Only report test results that were actually executed.
+
+18. DEPLOYMENT AND BUILD CONFIGURATION
+
+Prepare:
+
+Android
+
+- Flutter release build.
+- APK generation.
+- build_apk.sh.
+- Android configuration.
+- Signing instructions.
+
+iOS
+
+- iOS build configuration.
+- Xcode requirements.
+- Signing instructions.
+- App Store preparation steps.
+
+Backend
+
+- Production configuration.
+- Environment variables.
+- HTTPS.
+- Database connection.
+- File storage.
+- Logging.
+
+Database
+
+- SQL Server deployment.
+- Migration instructions.
+- Backup procedures.
+- Restore procedures.
+
+Admin Dashboard
+
+- Production build.
+- Hosting instructions.
+- Domain configuration.
+- HTTPS.
+- PWA installation.
+
+Create CI/CD workflows where practical.
+
+If the environment cannot compile an APK or iOS application, clearly state the limitation and provide the exact commands required to build it locally.
+
+19. DOCUMENTATION
+
+Create actual documentation files.
+
+Include:
+
+1. Project README.
+2. System architecture.
+3. Database ER diagram.
+4. Database relationship documentation.
+5. System flow diagram.
+6. API documentation.
+7. Installation guide.
+8. Flutter development guide.
+9. Backend setup guide.
+10. Database setup guide.
+11. Admin Dashboard guide.
+12. User guide.
+13. Administrator guide.
+14. Teacher/staff guide.
+15. Deployment guide.
+16. Google Maps configuration.
+17. Environment variable reference.
+18. Backup and restore guide.
+19. Testing report.
+
+20. DEVELOPMENT WORKFLOW — 13 PHASES
+
+Follow these phases in order.
+
+PHASE 1 — IDEA VALIDATION
+
+- Inspect references.
+- Read thesis.
+- Understand objectives.
+- Identify users.
+- Identify requirements.
+
+PHASE 2 — PROJECT BLUEPRINT
+
+- Define architecture.
+- Define database.
+- Define user roles.
+- Define navigation.
+- Define workflows.
+
+PHASE 3 — UI/UX DESIGN
+
+- Inspect existing UI.
+- Preserve branding.
+- Establish design system.
+- Create reusable components.
+
+PHASE 4 — TECHNOLOGY STACK
+
+- Verify existing technologies.
+- Resolve architectural conflicts.
+- Confirm the authoritative backend and database.
+
+PHASE 5 — MOBILE APPLICATION
+
+- Implement Flutter screens.
+- Implement navigation.
+- Implement localization.
+- Implement themes.
+
+PHASE 6 — BACKEND AND API
+
+- Implement authentication.
+- Implement authorization.
+- Implement database connectivity.
+- Implement REST APIs.
+
+PHASE 7 — FEATURE IMPLEMENTATION
+
+- Student management.
+- Registration.
+- Attendance.
+- Grades.
+- Classes.
+- Class transfers.
+- Teachers.
+- News.
+- Events.
+- Calendar.
+- Gallery.
+- Q&A.
+- Contact.
+- Notifications.
+- Reports.
+
+PHASE 8 — SECURITY
+
+- Password hashing.
+- JWT.
+- Permissions.
+- Validation.
+- Secure uploads.
+- Audit logs.
+
+PHASE 9 — MOBILE OPTIMIZATION
+
+- Responsive layouts.
+- Performance.
+- Accessibility.
+- Device compatibility.
+
+PHASE 10 — WEB SEO AND PERFORMANCE
+
+- Dashboard optimization.
+- Metadata.
+- Loading performance.
+- PWA support where appropriate.
+
+PHASE 11 — TESTING
+
+- Execute tests.
+- Identify errors.
+- Fix errors.
+- Retest.
+
+PHASE 12 — DEPLOYMENT
+
+- Prepare mobile builds.
+- Prepare backend.
+- Prepare database.
+- Prepare web deployment.
+
+PHASE 13 — DOCUMENTATION
+
+- Complete technical documents.
+- Installation guide.
+- Deployment guide.
+- User guide.
+- Testing report.
+
+After each phase, report:
+
+- Completed work.
+- Files created or modified.
+- Features implemented.
+- Tests executed.
+- Actual test results.
+- Remaining tasks.
+- Identified problems.
+
+Do not proceed past a blocking error without resolving it or explicitly documenting the blocker.
+
+21. PROJECT EXECUTION RULES
+
+When working in an AI coding environment:
+
+1. Inspect the complete workspace.
+2. Identify the actual project root.
+3. Read configuration files.
+4. Inspect dependencies.
+5. Inspect existing database schemas.
+6. Identify existing backend and frontend architecture.
+7. Create an implementation plan based on actual files.
+8. Modify the existing project safely.
+9. Implement one module at a time.
+10. Run relevant commands after implementation.
+11. Fix compiler errors.
+12. Fix runtime errors.
+13. Fix API errors.
+14. Fix database errors.
+15. Retest affected features.
+16. Maintain consistent naming and architecture.
+17. Keep code organized and maintainable.
+18. Do not generate unnecessary duplicate files.
+19. Do not stop after generating a plan or UI.
+20. Continue until all feasible implementation tasks are completed.
+
+If the development environment requires external credentials, installable dependencies, device access, or unavailable services, implement everything that can be completed without them and clearly document what remains.
+
+Never fabricate successful execution results.
+
+22. FINAL ACCEPTANCE CRITERIA
+
+The project can only be declared complete when:
+
+- Flutter mobile source code exists.
+- Admin Dashboard source code exists.
+- One authoritative backend exists.
+- One authoritative database exists.
+- Mobile and dashboard use the same backend.
+- Authentication works.
+- User permissions work.
+- Student management works.
+- Class transfers work transactionally.
+- Attendance works.
+- Grades work.
+- News works.
+- Events work.
+- Calendar works.
+- Event reminders are implemented and tested within the available infrastructure.
+- Gallery works.
+- Q&A works.
+- Contact works.
+- Maps integration is configured or its credential requirement is documented.
+- Khmer and English localization work.
+- Light and Dark Mode work.
+- Responsive layouts work.
+- Required APIs work.
+- Database persistence is verified.
+- Major tests have actual recorded results.
+- Build instructions are documented.
+- Deployment instructions are documented.
+
+FINAL MISSION
+
+BUILD THE REAL ANJALI HOUSE STUDENT INFORMATION MANAGEMENT SYSTEM.
+
+Deliver one connected, professional, secure, bilingual digital platform consisting of:
+
+1. Flutter Mobile Application.
+2. Admin Web Dashboard.
+3. Shared Backend API.
+4. Shared Database.
+5. Complete Student Management.
+6. Attendance and Academic Management.
+7. Class Transfer Management.
+8. Complete Calendar Management.
+9. Events and Notifications.
+10. Google Maps Integration.
+11. Khmer and English Localization.
+12. Light and Dark Themes.
+13. Testing and Deployment.
+14. Complete Technical Documentation.
+
+START BY INSPECTING THE EXISTING PROJECT AND ALL PROVIDED REFERENCE MATERIALS.
+
+THEN IMPLEMENT THE ACTUAL SOFTWARE.
+
+DO NOT STOP AT PLANNING.
+
+DO NOT STOP AT UI DESIGN.
+
+DO NOT GENERATE A STATIC PROTOTYPE.
+
+DO NOT CLAIM FEATURES ARE COMPLETE WITHOUT IMPLEMENTATION AND TESTING.
+
+PRESERVE EXISTING WORKING FUNCTIONALITY.
+
+BUILD, RUN, TEST, FIX, AND DOCUMENT THE SYSTEM PHASE BY PHASE.
+
+THE FINAL RESULT MUST BE A REAL, FUNCTIONAL, INTEGRATED ANJALI HOUSE SIMS — NOT JUST A DEMONSTRATION.

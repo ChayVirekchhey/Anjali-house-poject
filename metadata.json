@@ -1,0 +1,6 @@
+{
+  "name": "Anjali House SIMS",
+  "description": "Complete bilingual Student Information Management System, Admin Dashboard, Calendar, and Mobile App for Anjali House NGO in Siem Reap, Cambodia.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

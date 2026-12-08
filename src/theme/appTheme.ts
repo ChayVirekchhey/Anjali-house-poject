@@ -1,0 +1,25 @@
+export const AppTheme = {
+  colors: {
+    brandGreen: '#087A50',
+    brandGreenDark: '#065E3D',
+    sunYellow: '#F2B33D',
+    limeAccent: '#D6F545',
+    desktopCanvasLight: '#EEF1EF',
+    desktopSurfaceLight: '#F8F9F8',
+    mobileCanvasLight: '#F4F7F3',
+    inkLight: '#1A1F1C',
+    mutedLight: '#5E6B64',
+    canvasDark: '#0E1411',
+    surfaceDark: '#161E1A',
+    inkDark: '#F1F5F2',
+    mutedDark: '#9BA8A1',
+    danger: '#B93A25',
+  },
+  radii: {
+    desktopCard: '24px',
+    mobileCard: '16px',
+    pill: '9999px',
+  },
+  spacingGridPx: 8,
+  minTouchTargetPx: 44,
+} as const;

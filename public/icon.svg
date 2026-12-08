@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="108" fill="#FFFFFF"/>
+  <path d="M84 260L256 124L428 260" stroke="#EA3346" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M164 186C150 162 118 164 114 190C110 214 148 238 158 244C168 234 194 204 186 184C181 172 170 176 164 186Z" fill="#EA3346"/>
+  <circle cx="242" cy="186" r="10" fill="#9BB31B"/>
+  <circle cx="272" cy="186" r="10" fill="#9BB31B"/>
+  <path d="M222 204C224 236 288 236 290 204" stroke="#9BB31B" stroke-width="14" stroke-linecap="round"/>
+  <text x="256" y="314" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-weight="700" font-size="82" fill="#0A7696">anjali</text>
+  <text x="256" y="394" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-weight="700" font-size="82" fill="#EA3346">house</text>
+</svg>
