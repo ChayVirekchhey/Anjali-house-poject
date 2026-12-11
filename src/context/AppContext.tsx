@@ -1,7 +1,10 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import { onAuthStateChanged, signInWithPopup, signOut, type User as FirebaseUser } from 'firebase/auth';
 import type { AuthUser, Language, ThemeMode } from '../types';
 import { apiRequest, getAuthToken, setAuthToken } from '../utils/api';
 import { t, type TranslationKey } from '../i18n/translations';
+import { auth, clearWorkspaceAccessToken, googleProvider } from '../firebase';
+import { syncUserProfileToFirestore } from '../services/firestoreSync';
 
 interface AppContextValue {
   lang: Language;
@@ -12,10 +15,13 @@ interface AppContextValue {
   setTheme: (m: ThemeMode) => void;
   toggleTheme: () => void;
   user: AuthUser | null;
+  firebaseUser: FirebaseUser | null;
+  firebaseAuthReady: boolean;
   needsAdminSetup: boolean;
   adminEmailHint: string;
   loadingAuth: boolean;
   login: (identifier: string, password: string, portal?: 'STAFF_ADMIN' | 'STUDENT') => Promise<void>;
+  loginWithGoogle: (portal?: 'STAFF_ADMIN' | 'STUDENT') => Promise<void>;
   register: (payload: {
     full_name: string;
     full_name_km?: string;
@@ -52,6 +58,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
 
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
+  const [firebaseAuthReady, setFirebaseAuthReady] = useState(false);
   const [needsAdminSetup, setNeedsAdminSetup] = useState(false);
   const [adminEmailHint, setAdminEmailHint] = useState('admin@anjalihouse.org');
   const [loadingAuth, setLoadingAuth] = useState(true);
@@ -73,6 +81,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       // ignore
     }
   }, [lang]);
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
+      setFirebaseUser(fbUser);
+      setFirebaseAuthReady(true);
+    });
+    return unsubscribe;
+  }, []);
 
   const refreshBootstrapStatus = useCallback(async () => {
     try {
@@ -111,6 +127,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setUser(res.user);
   };
 
+  const loginWithGoogle = async (portal?: 'STAFF_ADMIN' | 'STUDENT') => {
+    const cred = await signInWithPopup(auth, googleProvider);
+    const idToken = await cred.user.getIdToken();
+    try {
+      const res = await apiRequest<{ success: boolean; token: string; user: AuthUser }>('/auth/firebase', {
+        method: 'POST',
+        body: JSON.stringify({ idToken, ...(portal ? { portal } : {}) }),
+      });
+      await syncUserProfileToFirestore({
+        displayName: res.user.full_name,
+        displayNameKm: res.user.full_name_km,
+        preferredLang: lang,
+        phone: res.user.phone,
+      }).catch(() => undefined);
+      setAuthToken(res.token);
+      setUser(res.user);
+    } catch (err) {
+      await signOut(auth).catch(() => undefined);
+      throw err;
+    }
+  };
+
   const register = async (payload: {
     full_name: string;
     full_name_km?: string;
@@ -138,8 +176,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const logout = () => {
+    clearWorkspaceAccessToken();
     setAuthToken(null);
     setUser(null);
+    void signOut(auth).catch(() => undefined);
   };
 
   const tr = useCallback((key: TranslationKey) => t(lang, key), [lang]);
@@ -155,10 +195,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setTheme: setThemeState,
         toggleTheme: () => setThemeState((prev) => (prev === 'light' ? 'dark' : 'light')),
         user,
+        firebaseUser,
+        firebaseAuthReady,
         needsAdminSetup,
         adminEmailHint,
         loadingAuth,
         login,
+        loginWithGoogle,
         register,
         claimAdmin,
         logout,

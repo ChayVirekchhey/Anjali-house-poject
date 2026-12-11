@@ -3,32 +3,40 @@
 
 @layer base {
   :root {
-    --canvas: #EEF1EF;
-    --surface: #F8F9F8;
+    --canvas: #F7F9FC;
+    --surface: #FFFFFF;
     --surface-elevated: #FFFFFF;
-    --ink: #1A1F1C;
-    --muted: #5E6B64;
+    --surface-subtle: #EFF4F1;
+    --ink: #202938;
+    --muted: #64716B;
+    --muted-soft: #89958E;
     --brand: #087A50;
-    --brand-dark: #065E3D;
-    --brand-soft: #E4F2EC;
-    --lime: #D6F545;
+    --brand-dark: #075638;
+    --brand-soft: #E8F5EE;
+    --blue: #1765D8;
+    --blue-soft: #EAF2FF;
+    --lime: #CFFF35;
     --sun: #F2B33D;
-    --border-soft: rgba(26, 31, 28, 0.08);
+    --border-soft: rgba(32, 41, 56, 0.08);
     --danger: #B93A25;
   }
 
   .dark {
-    --canvas: #0E1411;
-    --surface: #161E1A;
-    --surface-elevated: #1D2722;
-    --ink: #F1F5F2;
-    --muted: #9BA8A1;
-    --brand: #109B67;
-    --brand-dark: #087A50;
-    --brand-soft: rgba(16, 155, 103, 0.16);
-    --lime: #D6F545;
+    --canvas: #0B1510;
+    --surface: #16221B;
+    --surface-elevated: #1C2B22;
+    --surface-subtle: #111D17;
+    --ink: #FFFFFF;
+    --muted: #89958E;
+    --muted-soft: #9AA8A0;
+    --brand: #087A50;
+    --brand-dark: #075638;
+    --brand-soft: rgba(8, 122, 80, 0.20);
+    --blue: #1765D8;
+    --blue-soft: rgba(23, 101, 216, 0.22);
+    --lime: #CFFF35;
     --sun: #F2B33D;
-    --border-soft: rgba(241, 245, 242, 0.10);
+    --border-soft: rgba(255, 255, 255, 0.09);
     --danger: #F87171;
   }
 
@@ -37,7 +45,7 @@
   }
 
   body {
-    font-family: 'Urbanist', 'Noto Sans Khmer', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: 'Noto Sans', 'Noto Sans Khmer', -apple-system, BlinkMacSystemFont, sans-serif;
     background-color: var(--canvas);
     color: var(--ink);
     -webkit-tap-highlight-color: transparent;
@@ -62,6 +70,27 @@
   }
 }
 
+@keyframes screenEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-screen-enter {
+  animation: screenEnter 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-screen-enter {
+    animation: none;
+  }
+}
+
 /* Smooth scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
@@ -73,10 +102,10 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(94, 107, 100, 0.28);
+  background: rgba(137, 149, 142, 0.32);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(94, 107, 100, 0.48);
+  background: rgba(137, 149, 142, 0.52);
 }

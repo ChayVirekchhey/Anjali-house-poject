@@ -1,0 +1,330 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'chayvirekchhey18@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() ||
+        (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isStaff() {
+      return isVerifiedUser() &&
+        exists(/databases/$(database)/documents/staff/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/staff/$(request.auth.uid)).data.isActive == true;
+    }
+
+    function isStaffOrAdmin() {
+      return isAdmin() || isStaff();
+    }
+
+    function isValidEmail(val) {
+      return val is string && val.size() >= 3 && val.size() <= 160 && val.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$');
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'preferredLang', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'displayNameKm', 'role', 'preferredLang', 'phone', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        isValidEmail(data.email) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        (!('displayNameKm' in data) || (data.displayNameKm is string && data.displayNameKm.size() <= 120)) &&
+        data.role is string && data.role.size() <= 16 && data.role in ['ADMIN', 'STAFF', 'STUDENT'] &&
+        data.preferredLang is string && data.preferredLang.size() <= 4 && data.preferredLang in ['km', 'en'] &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminEntry(data) {
+      return data.keys().hasAll(['uid', 'email', 'grantedBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'grantedBy', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        isValidEmail(data.email) &&
+        isValidId(data.grantedBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStaffEntry(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'isActive', 'grantedBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'isActive', 'grantedBy', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        isValidEmail(data.email) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.isActive is bool &&
+        isValidId(data.grantedBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStudentRecord(data) {
+      return data.keys().hasAll([
+          'studentCode', 'fullName', 'gender', 'classId', 'className',
+          'guardianUid', 'registrationStatus', 'status', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'studentCode', 'fullName', 'fullNameKm', 'gender', 'classId', 'className',
+          'guardianUid', 'registrationStatus', 'status', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.studentCode is string && data.studentCode.size() >= 2 && data.studentCode.size() <= 32 && data.studentCode.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
+        (!('fullNameKm' in data) || (data.fullNameKm is string && data.fullNameKm.size() <= 120)) &&
+        data.gender is string && data.gender.size() <= 16 && data.gender in ['Male', 'Female', 'Other'] &&
+        data.classId is string && data.classId.size() >= 1 && data.classId.size() <= 64 && data.classId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.className is string && data.className.size() >= 1 && data.className.size() <= 120 &&
+        data.guardianUid is string && data.guardianUid.size() <= 128 && data.guardianUid.matches('^(|[a-zA-Z0-9_\\-]+)$') &&
+        data.registrationStatus is string && data.registrationStatus.size() <= 16 && data.registrationStatus in ['PENDING', 'APPROVED', 'REJECTED'] &&
+        data.status is string && data.status.size() <= 16 && data.status in ['ACTIVE', 'INACTIVE', 'GRADUATED', 'TRANSFERRED'] &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.keys().hasAll(['title', 'body', 'category', 'isPublished', 'authorUid', 'authorName', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['title', 'titleKm', 'body', 'bodyKm', 'category', 'isPublished', 'authorUid', 'authorName', 'createdAt', 'updatedAt']) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 180 &&
+        (!('titleKm' in data) || (data.titleKm is string && data.titleKm.size() <= 180)) &&
+        data.body is string && data.body.size() >= 2 && data.body.size() <= 2000 &&
+        (!('bodyKm' in data) || (data.bodyKm is string && data.bodyKm.size() <= 2000)) &&
+        data.category is string && data.category.size() >= 2 && data.category.size() <= 60 &&
+        data.isPublished is bool &&
+        isValidId(data.authorUid) &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 120 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAttendanceSnapshot(data) {
+      return data.keys().hasAll([
+          'classId', 'className', 'attendanceDate', 'presentCount', 'absentCount',
+          'lateCount', 'excusedCount', 'totalCount', 'rate', 'isSchoolVisible', 'recordedByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'classId', 'className', 'attendanceDate', 'presentCount', 'absentCount',
+          'lateCount', 'excusedCount', 'totalCount', 'rate', 'isSchoolVisible', 'recordedByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.classId is string && data.classId.size() >= 1 && data.classId.size() <= 64 && data.classId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.className is string && data.className.size() >= 1 && data.className.size() <= 120 &&
+        data.attendanceDate is string && data.attendanceDate.size() == 10 && data.attendanceDate.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.presentCount is number && data.presentCount >= 0 &&
+        data.absentCount is number && data.absentCount >= 0 &&
+        data.lateCount is number && data.lateCount >= 0 &&
+        data.excusedCount is number && data.excusedCount >= 0 &&
+        data.totalCount is number && data.totalCount >= 0 &&
+        data.rate is number && data.rate >= 0 && data.rate <= 100 &&
+        data.isSchoolVisible is bool &&
+        isValidId(data.recordedByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // PII-isolated user profiles
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            userId == request.auth.uid &&
+            incoming().uid == request.auth.uid &&
+            (incoming().role == 'STUDENT' || (incoming().role == 'ADMIN' && isBootstrappedAdmin()))
+          ) ||
+          isAdmin()
+        );
+
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            request.auth.uid == userId &&
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'displayNameKm', 'preferredLang', 'phone', 'updatedAt'])
+          ) ||
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'displayNameKm', 'role', 'preferredLang', 'phone', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // Admin registry
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isBootstrappedAdmin());
+      allow list: if isBootstrappedAdmin();
+
+      allow create: if isBootstrappedAdmin() &&
+        isValidId(adminUid) &&
+        isValidAdminEntry(incoming()) &&
+        incoming().uid == adminUid &&
+        incoming().grantedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isBootstrappedAdmin() &&
+        isValidId(adminUid) &&
+        isValidAdminEntry(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'grantedBy', 'updatedAt']);
+
+      allow delete: if isBootstrappedAdmin() && isValidId(adminUid);
+    }
+
+    // Teacher / Staff registry
+    match /staff/{staffUid} {
+      allow get: if isSignedIn() && isValidId(staffUid) && (request.auth.uid == staffUid || isAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+
+      allow create: if isAdmin() &&
+        isValidId(staffUid) &&
+        isValidStaffEntry(incoming()) &&
+        incoming().uid == staffUid &&
+        incoming().grantedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() &&
+        isValidId(staffUid) &&
+        isValidStaffEntry(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'isActive', 'grantedBy', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(staffUid);
+    }
+
+    // Student records (Staff/Admin editable; Guardian strictly read-only for own linked children)
+    match /students/{studentId} {
+      allow get: if isSignedIn() && isValidId(studentId) &&
+        (isStaffOrAdmin() || existing().guardianUid == request.auth.uid);
+      allow list: if isSignedIn() &&
+        (isStaffOrAdmin() || existing().guardianUid == request.auth.uid);
+
+      allow create: if isStaffOrAdmin() &&
+        isValidId(studentId) &&
+        isValidStudentRecord(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isStaffOrAdmin() &&
+        isValidId(studentId) &&
+        isValidStudentRecord(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'fullName', 'fullNameKm', 'gender', 'classId', 'className',
+            'guardianUid', 'registrationStatus', 'status', 'updatedAt'
+          ]) ||
+          isAdmin()
+        );
+
+      allow delete: if isStaffOrAdmin() && isValidId(studentId);
+    }
+
+    // Bilingual Announcements (Staff/Admin publish; Guardians read published items)
+    match /announcements/{announcementId} {
+      allow get: if isSignedIn() && isValidId(announcementId) &&
+        (isStaffOrAdmin() || existing().isPublished == true);
+      allow list: if isSignedIn() &&
+        (isStaffOrAdmin() || existing().isPublished == true);
+
+      allow create: if isStaffOrAdmin() &&
+        isValidId(announcementId) &&
+        isValidAnnouncement(incoming()) &&
+        incoming().authorUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isStaffOrAdmin() &&
+        isValidId(announcementId) &&
+        isValidAnnouncement(incoming()) &&
+        incoming().authorUid == existing().authorUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'titleKm', 'body', 'bodyKm', 'category', 'isPublished', 'updatedAt']) ||
+          isAdmin()
+        );
+
+      allow delete: if isStaffOrAdmin() && isValidId(announcementId);
+    }
+
+    // Daily aggregate attendance snapshots (no child PII)
+    match /attendance_snapshots/{snapshotId} {
+      allow get: if isSignedIn() && isValidId(snapshotId) &&
+        (isStaffOrAdmin() || existing().isSchoolVisible == true);
+      allow list: if isSignedIn() &&
+        (isStaffOrAdmin() || existing().isSchoolVisible == true);
+
+      allow create: if isStaffOrAdmin() &&
+        isValidId(snapshotId) &&
+        isValidAttendanceSnapshot(incoming()) &&
+        incoming().recordedByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isStaffOrAdmin() &&
+        isValidId(snapshotId) &&
+        isValidAttendanceSnapshot(incoming()) &&
+        incoming().classId == existing().classId &&
+        incoming().attendanceDate == existing().attendanceDate &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'className', 'presentCount', 'absentCount', 'lateCount', 'excusedCount',
+            'totalCount', 'rate', 'isSchoolVisible', 'recordedByUid', 'updatedAt'
+          ]) ||
+          isAdmin()
+        );
+
+      allow delete: if isAdmin() && isValidId(snapshotId);
+    }
+  }
+}

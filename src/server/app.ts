@@ -29,6 +29,15 @@ import {
   computeRemindAt,
 } from './domain.ts';
 import { openApiSpec, renderApiDocsHtml } from './openapi.ts';
+import { verifyFirebaseIdToken } from './firebaseAuth.ts';
+import { requireFirebaseAuth, type FirebaseAuthRequest } from '../middleware/firebaseAuth.ts';
+import { isCloudSqlConfigured } from '../db/index.ts';
+import {
+  getCloudSqlSummaryMetrics,
+  getOrCreateUser,
+  getStudentsForGuardianUid,
+  syncLocalUserToCloudSqlSafely,
+} from '../db/users.ts';
 
 function saveBase64Upload(dataUrl: string, prefix = 'upload'): string | null {
   const match = /^data:image\/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/=]+)$/i.exec(dataUrl);
@@ -250,6 +259,111 @@ export function createApp(db: SqliteDb) {
     res.json({ success: true, token, user: safeUser });
   });
 
+  app.post('/api/auth/firebase', rateLimitAuth(30, 60_000), async (req, res) => {
+    try {
+      const idToken = String(req.body?.idToken || '').trim();
+      const portal = req.body?.portal ? String(req.body.portal) : '';
+      if (!idToken) {
+        res.status(400).json({ success: false, error: 'Firebase ID token is required.' });
+        return;
+      }
+
+      const verified = await verifyFirebaseIdToken(idToken);
+      const isBootstrapEmail = verified.email === 'chayvirekchhey18@gmail.com';
+
+      let user = db
+        .prepare(
+          `SELECT id, username, email, full_name, full_name_km, role, phone, avatar_url, is_active
+           FROM users WHERE lower(email) = lower(?) LIMIT 1`
+        )
+        .get(verified.email) as
+        | {
+            id: number;
+            username: string;
+            email: string;
+            full_name: string;
+            full_name_km: string;
+            role: UserRole;
+            phone: string;
+            avatar_url: string;
+            is_active: number;
+          }
+        | undefined;
+
+      if (!user) {
+        const baseUsername = verified.email
+          .split('@')[0]
+          .replace(/[^a-z0-9._-]/gi, '')
+          .slice(0, 24) || 'user';
+        let candidateUsername = baseUsername;
+        let suffix = 1;
+        while (db.prepare('SELECT id FROM users WHERE lower(username) = lower(?)').get(candidateUsername)) {
+          candidateUsername = `${baseUsername}${suffix++}`;
+        }
+
+        const assignedRole: UserRole = isBootstrapEmail ? 'ADMIN' : 'STUDENT';
+        const insertRes = db
+          .prepare(
+            `INSERT INTO users (username, email, full_name, full_name_km, password_hash, role, phone, is_active)
+             VALUES (?, ?, ?, '', '', ?, '', 1)`
+          )
+          .run(candidateUsername, verified.email, verified.name, assignedRole);
+
+        user = db
+          .prepare(
+            `SELECT id, username, email, full_name, full_name_km, role, phone, avatar_url, is_active
+             FROM users WHERE id = ?`
+          )
+          .get(Number(insertRes.lastInsertRowid)) as typeof user;
+
+        logAudit(db, user!.id, 'FIREBASE_USER_CREATED', 'users', user!.id, { email: verified.email, role: assignedRole }, req.ip);
+      } else if (!user.is_active) {
+        res.status(403).json({ success: false, error: 'Account is disabled. Contact the administrator.' });
+        return;
+      }
+
+      if (portal === 'STAFF_ADMIN' && user!.role === 'STUDENT') {
+        res.status(403).json({
+          success: false,
+          error: 'Guardian Google accounts must sign in through the Student / Guardian portal.',
+        });
+        return;
+      }
+      if (portal === 'STUDENT' && user!.role !== 'STUDENT') {
+        res.status(403).json({
+          success: false,
+          error: 'Admin and teacher accounts must sign in through the Admin & Teacher portal.',
+        });
+        return;
+      }
+
+      await syncLocalUserToCloudSqlSafely({
+        uid: verified.uid,
+        username: user!.username,
+        email: user!.email,
+        fullName: user!.full_name,
+        fullNameKm: user!.full_name_km,
+        role: user!.role,
+        phone: user!.phone,
+      });
+
+      const token = signJwt({
+        sub: user!.id,
+        username: user!.username,
+        email: user!.email,
+        role: user!.role,
+        fullName: user!.full_name,
+      });
+      logAudit(db, user!.id, 'FIREBASE_GOOGLE_LOGIN', 'users', user!.id, { email: verified.email }, req.ip);
+      res.json({ success: true, token, user });
+    } catch (err) {
+      res.status(401).json({
+        success: false,
+        error: err instanceof Error ? err.message : 'Firebase authentication failed.',
+      });
+    }
+  });
+
   // Public Student/Guardian registration (strictly locked to view-only STUDENT role;
   // Admin and Teacher roles can never be self-registered).
   app.post('/api/auth/register', rateLimitAuth(20, 60_000), (req, res) => {
@@ -263,7 +377,7 @@ export function createApp(db: SqliteDb) {
     if (fullName.length < 2 || username.length < 3 || !/^[a-z0-9._-]+$/i.test(username) || !email.includes('@') || password.length < 6) {
       res.status(400).json({
         success: false,
-        error: 'Valid full name, username (min 3 letters/numbers), email, and password (min 6 chars) are required.',
+        error: 'Valid full name, username (min 3 letters/numbers, no spaces; dots optional), email, and password (min 6 chars) are required.',
       });
       return;
     }
@@ -300,6 +414,15 @@ export function createApp(db: SqliteDb) {
     };
 
     logAudit(db, newUserId, 'USER_REGISTERED', 'users', newUserId, { username, role }, req.ip);
+    void syncLocalUserToCloudSqlSafely({
+      uid: `local-${createdUser.id}`,
+      username: createdUser.username,
+      email: createdUser.email,
+      fullName: createdUser.full_name,
+      fullNameKm: createdUser.full_name_km,
+      role: 'STUDENT',
+      phone: createdUser.phone,
+    });
     const token = signJwt({
       sub: createdUser.id,
       username: createdUser.username,
@@ -468,7 +591,7 @@ export function createApp(db: SqliteDb) {
     const recentRegistrations = isStudent
       ? db
           .prepare(
-            `SELECT s.id, s.student_code, s.full_name, s.full_name_km, s.enrollment_date, s.registration_status, s.status,
+            `SELECT s.id, s.student_code, s.full_name, s.full_name_km, s.photo_url, s.enrollment_date, s.registration_status, s.status,
                     c.name AS class_name, c.name_km AS class_name_km
              FROM students s LEFT JOIN classes c ON c.id = s.class_id
              WHERE s.deleted_at IS NULL AND s.user_id = ?
@@ -477,7 +600,7 @@ export function createApp(db: SqliteDb) {
           .all(req.user!.sub)
       : db
           .prepare(
-            `SELECT s.id, s.student_code, s.full_name, s.full_name_km, s.enrollment_date, s.registration_status, s.status,
+            `SELECT s.id, s.student_code, s.full_name, s.full_name_km, s.photo_url, s.enrollment_date, s.registration_status, s.status,
                     c.name AS class_name, c.name_km AS class_name_km
              FROM students s LEFT JOIN classes c ON c.id = s.class_id
              WHERE s.deleted_at IS NULL
@@ -487,7 +610,7 @@ export function createApp(db: SqliteDb) {
 
     const studentsByClass = db
       .prepare(
-        `SELECT c.id, c.name, c.name_km, c.program, COUNT(s.id) AS student_count
+        `SELECT c.id, c.name, c.name_km, c.program, c.capacity, COUNT(s.id) AS student_count
          FROM classes c
          LEFT JOIN students s ON s.class_id = c.id AND s.deleted_at IS NULL AND s.status = 'ACTIVE' AND s.registration_status = 'APPROVED'
          WHERE c.status = 'ACTIVE'
@@ -577,6 +700,38 @@ export function createApp(db: SqliteDb) {
       };
     });
 
+    const trendRows = db
+      .prepare(
+        `SELECT attendance_date,
+                COUNT(*) AS total,
+                SUM(CASE WHEN status = 'PRESENT' THEN 1 ELSE 0 END) AS present,
+                SUM(CASE WHEN status = 'ABSENT' THEN 1 ELSE 0 END) AS absent,
+                SUM(CASE WHEN status = 'LATE' THEN 1 ELSE 0 END) AS late,
+                SUM(CASE WHEN status = 'EXCUSED' THEN 1 ELSE 0 END) AS excused
+         FROM attendance
+         WHERE attendance_date >= date(?, '-6 days')
+         GROUP BY attendance_date
+         ORDER BY attendance_date ASC`
+      )
+      .all(refDate) as Array<{
+      attendance_date: string;
+      total: number;
+      present: number;
+      absent: number;
+      late: number;
+      excused: number;
+    }>;
+
+    const attendanceTrend = trendRows.map((row) => ({
+      date: row.attendance_date,
+      total: row.total,
+      present: row.present,
+      absent: row.absent,
+      late: row.late,
+      excused: row.excused,
+      rate: row.total > 0 ? Math.round(((row.present + row.late) / row.total) * 1000) / 10 : 0,
+    }));
+
     const followUpStudents = isStudent
       ? db
           .prepare(
@@ -638,6 +793,15 @@ export function createApp(db: SqliteDb) {
           .all(req.user!.sub)
       : [];
 
+    const unreadNotificationsCount = (
+      db
+        .prepare(
+          `SELECT COUNT(*) AS cnt FROM notifications
+           WHERE is_read = 0 AND (user_id IS NULL OR user_id = ?)`
+        )
+        .get(req.user!.sub) as { cnt: number }
+    ).cnt;
+
     const recentLogs = !isStudent
       ? db
           .prepare(
@@ -655,8 +819,10 @@ export function createApp(db: SqliteDb) {
         pendingRegistrations,
         totalTeachers,
         totalClasses,
+        upcomingClassesCount: totalClasses,
         totalEvents,
         totalNews,
+        unreadNotificationsCount,
         presentToday,
         excusedToday,
         lateToday,
@@ -666,6 +832,7 @@ export function createApp(db: SqliteDb) {
         averageScore: avgGradeRow?.avg_score ?? 0,
         classesPreview: classesPreviewRaw,
         attendanceByClass,
+        attendanceTrend,
         followUpStudents,
         studentProfile,
         studentGrades,
@@ -2230,6 +2397,50 @@ export function createApp(db: SqliteDb) {
     }
     logAudit(db, req.user!.sub, 'SETTINGS_UPDATED', 'app_settings', null, { keys: Object.keys(updates) }, req.ip);
     res.json({ success: true });
+  });
+
+  app.get('/api/cloudsql/profile', requireFirebaseAuth, async (req: FirebaseAuthRequest, res) => {
+    try {
+      if (!isCloudSqlConfigured()) {
+        res.status(503).json({ success: false, error: 'Database service unavailable.' });
+        return;
+      }
+      const fb = req.firebaseUser!;
+      const email = String(fb.email || '').toLowerCase();
+      const role = email === 'chayvirekchhey18@gmail.com' ? 'ADMIN' : 'STUDENT';
+      const profile = await getOrCreateUser({
+        uid: fb.uid,
+        username: email ? email.split('@')[0] : fb.uid.slice(0, 12),
+        email,
+        fullName: typeof fb.name === 'string' && fb.name.trim() ? fb.name.trim() : email || 'Anjali User',
+        role,
+      });
+      res.json({ success: true, profile });
+    } catch (error: unknown) {
+      console.error('Failed to sync Cloud SQL profile:', error);
+      const message = error instanceof Error ? error.message : 'Failed to load profile.';
+      res.status(500).json({ success: false, error: message });
+    }
+  });
+
+  app.get('/api/cloudsql/overview', requireAuth, async (req: AuthenticatedRequest, res) => {
+    try {
+      if (!isCloudSqlConfigured()) {
+        res.json({ success: true, enabled: false });
+        return;
+      }
+      if (req.user!.role === 'STUDENT') {
+        const linkedStudents = await getStudentsForGuardianUid(`local-${req.user!.sub}`);
+        res.json({ success: true, enabled: true, role: 'STUDENT', linkedStudents });
+        return;
+      }
+      const summary = await getCloudSqlSummaryMetrics();
+      res.json({ success: true, enabled: true, role: req.user!.role, summary });
+    } catch (error: unknown) {
+      console.error('Failed to load Cloud SQL overview:', error);
+      const message = error instanceof Error ? error.message : 'Failed to load overview.';
+      res.status(500).json({ success: false, error: message });
+    }
   });
 
   return app;

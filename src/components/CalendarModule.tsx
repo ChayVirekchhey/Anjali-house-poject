@@ -3,6 +3,14 @@ import { Bell, Calendar as CalendarIcon, ChevronLeft, ChevronRight, Clock, MapPi
 import { useApp } from '../context/AppContext';
 import type { ClassItem, EventCategoryItem, EventItem, TeacherItem } from '../types';
 import { apiRequest } from '../utils/api';
+import {
+  compactErrors,
+  hasFieldErrors,
+  validateDateRange,
+  validateRequired,
+  validateTimeRangeSameDay,
+  type FieldErrors,
+} from '../utils/formValidation';
 
 type CalendarViewMode = 'month' | 'week' | 'day' | 'agenda';
 
@@ -45,6 +53,17 @@ export const CalendarModule: React.FC = () => {
     status: 'SCHEDULED',
     reminder_minutes: '60',
   });
+  const [formErrors, setFormErrors] = useState<FieldErrors>({});
+  const [saving, setSaving] = useState(false);
+
+  const clearFormError = (key: string) => {
+    setFormErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  };
 
   const loadData = useCallback(async () => {
     try {
@@ -97,6 +116,7 @@ export const CalendarModule: React.FC = () => {
 
   const openNewEventModal = (dateStr?: string) => {
     setEditingId(null);
+    setFormErrors({});
     const d = dateStr || selectedDate;
     setFormState({
       title: '',
@@ -119,6 +139,7 @@ export const CalendarModule: React.FC = () => {
 
   const openEditEventModal = (ev: EventItem) => {
     setEditingId(ev.id);
+    setFormErrors({});
     setFormState({
       title: ev.title,
       title_km: ev.title_km,
@@ -143,6 +164,22 @@ export const CalendarModule: React.FC = () => {
     e.preventDefault();
     setError('');
     setNotice('');
+    const errs = compactErrors({
+      title: validateRequired(formState.title, lang, 'Event Title', 'ចំណងជើងព្រឹត្តិការណ៍'),
+      location: validateRequired(formState.location, lang, 'Location', 'ទីតាំង'),
+      end_date: validateDateRange(formState.start_date, formState.end_date, lang),
+      end_time: validateTimeRangeSameDay(
+        formState.start_date,
+        formState.end_date,
+        formState.start_time,
+        formState.end_time,
+        lang
+      ),
+    });
+    setFormErrors(errs);
+    if (hasFieldErrors(errs)) return;
+
+    setSaving(true);
     try {
       const payload = {
         ...formState,
@@ -153,15 +190,17 @@ export const CalendarModule: React.FC = () => {
       };
       if (editingId) {
         await apiRequest(`/events/${editingId}`, { method: 'PUT', body: JSON.stringify(payload) });
-        setNotice('Event updated and participants notified.');
+        setNotice(lang === 'km' ? 'បានកែប្រែព្រឹត្តិការណ៍ និងជូនដំណឹងរួចរាល់។' : 'Event updated and participants notified.');
       } else {
         await apiRequest('/events', { method: 'POST', body: JSON.stringify(payload) });
-        setNotice('Event created and reminder scheduled.');
+        setNotice(lang === 'km' ? 'បានបង្កើតព្រឹត្តិការណ៍ និងកំណត់ការរំលឹករួចរាល់។' : 'Event created and reminder scheduled.');
       }
       setShowCreateModal(false);
       await loadData();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save event');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -240,23 +279,23 @@ export const CalendarModule: React.FC = () => {
       {/* Header Controls */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-slate-900 dark:text-white">{tr('nav_calendar')}</h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums mt-0.5">
+          <h2 className="text-xl font-bold text-[#202938] dark:text-white">{tr('nav_calendar')}</h2>
+          <p className="text-xs text-[#64716B] dark:text-[#89958E] tabular-nums mt-0.5">
             {events.length} {tr('nav_events')} · {categories.length} {tr('category')}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800">
+          <div className="inline-flex items-center gap-1 p-1 rounded-full bg-white dark:bg-[#16221B] border border-[#202938]/10 dark:border-white/10">
             {(['month', 'week', 'day', 'agenda'] as const).map((vm) => (
               <button
                 key={vm}
                 type="button"
                 onClick={() => setViewMode(vm)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
+                className={`px-3 py-1.5 text-xs font-semibold rounded-full transition-colors ${
                   viewMode === vm
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
-                    : 'text-slate-600 dark:text-slate-400'
+                    ? 'bg-[#087A50] text-white'
+                    : 'text-[#64716B] dark:text-[#89958E]'
                 }`}
               >
                 {vm === 'month'
@@ -305,22 +344,22 @@ export const CalendarModule: React.FC = () => {
       )}
 
       {/* Search & Category Filter */}
-      <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
+      <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 bg-white dark:bg-[#16221B] p-4 rounded-[20px] border border-[#202938]/8 dark:border-white/10">
         <div className="sm:col-span-5 relative">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+          <Search className="w-4 h-4 text-[#89958E] absolute left-3.5 top-3" />
           <input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={tr('search')}
-            className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
+            className="w-full pl-10 pr-3 py-2.5 rounded-full border border-[#202938]/12 dark:border-white/12 bg-[#F7F9FC] dark:bg-[#0B1510] text-sm text-[#202938] dark:text-white"
           />
         </div>
         <div className="sm:col-span-4">
           <select
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
-            className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
+            className="w-full px-3.5 py-2.5 rounded-full border border-[#202938]/12 dark:border-white/12 bg-[#F7F9FC] dark:bg-[#0B1510] text-sm text-[#202938] dark:text-white"
           >
             <option value="">{tr('all')} {tr('category')}</option>
             {categories.map((cat) => (
@@ -335,14 +374,14 @@ export const CalendarModule: React.FC = () => {
             type="button"
             onClick={() => shiftCursor(-1)}
             aria-label="Previous period"
-            className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"
+            className="p-2 rounded-full border border-[#202938]/12 dark:border-white/12 hover:bg-[#F7F9FC] dark:hover:bg-white/5"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
           <button
             type="button"
             onClick={goToday}
-            className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800"
+            className="px-3.5 py-1.5 rounded-full border border-[#202938]/12 dark:border-white/12 text-xs font-semibold hover:bg-[#F7F9FC] dark:hover:bg-white/5"
           >
             {tr('today')}
           </button>
@@ -350,7 +389,7 @@ export const CalendarModule: React.FC = () => {
             type="button"
             onClick={() => shiftCursor(1)}
             aria-label="Next period"
-            className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"
+            className="p-2 rounded-full border border-[#202938]/12 dark:border-white/12 hover:bg-[#F7F9FC] dark:hover:bg-white/5"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
@@ -358,11 +397,11 @@ export const CalendarModule: React.FC = () => {
       </div>
 
       {/* Main Split: Calendar Grid + Selected Date Side Panel */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-8 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-5">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div className="lg:col-span-8 rounded-[20px] bg-white dark:bg-[#16221B] border border-[#202938]/8 dark:border-white/10 p-4 sm:p-5">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-base font-bold text-slate-900 dark:text-white">{monthLabel}</h3>
-            <span className="text-xs text-slate-500 tabular-nums">{selectedDate}</span>
+            <h3 className="text-base font-bold text-[#202938] dark:text-white">{monthLabel}</h3>
+            <span className="text-xs text-[#64716B] dark:text-[#89958E] tabular-nums">{selectedDate}</span>
           </div>
 
           {viewMode === 'month' && (
@@ -515,24 +554,24 @@ export const CalendarModule: React.FC = () => {
 
         {/* Right Panel: Selected Date & Category Legend */}
         <div className="lg:col-span-4 space-y-4">
-          <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5">
+          <div className="rounded-[20px] bg-white dark:bg-[#16221B] border border-[#202938]/8 dark:border-white/10 p-5">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <CalendarIcon className="w-4 h-4 text-[#1765D8]" />
+              <h3 className="text-sm font-bold text-[#202938] dark:text-white flex items-center gap-2">
+                <CalendarIcon className="w-4 h-4 text-[#087A50]" />
                 <span className="tabular-nums">{selectedDate}</span>
               </h3>
               {isStaffOrAdmin && (
                 <button
                   type="button"
                   onClick={() => openNewEventModal(selectedDate)}
-                  className="text-xs font-semibold text-[#1765D8] hover:underline"
+                  className="text-xs font-semibold text-[#087A50] dark:text-[#CFFF35] hover:underline"
                 >
                   + {tr('addEvent')}
                 </button>
               )}
             </div>
             {selectedDayEvents.length === 0 ? (
-              <p className="text-xs text-slate-500 py-4">{tr('noRecords')}</p>
+              <p className="text-xs text-[#64716B] dark:text-[#89958E] py-4">{tr('noRecords')}</p>
             ) : (
               <div className="space-y-3">
                 {selectedDayEvents.map((ev) => (
@@ -540,15 +579,15 @@ export const CalendarModule: React.FC = () => {
                     key={ev.id}
                     type="button"
                     onClick={() => setActiveEvent(ev)}
-                    className="w-full text-left p-3 rounded-lg border border-slate-200 dark:border-slate-800 hover:border-[#1765D8]/50 transition-colors"
+                    className="w-full text-left p-3 rounded-xl border border-[#202938]/10 dark:border-white/10 hover:border-[#087A50]/50 transition-colors"
                   >
                     <div className="text-[11px] font-semibold" style={{ color: ev.category_color }}>
                       {lang === 'km' ? ev.category_name_km : ev.category_name}
                     </div>
-                    <div className="text-sm font-semibold text-slate-900 dark:text-white mt-0.5">
+                    <div className="text-sm font-semibold text-[#202938] dark:text-white mt-0.5">
                       {lang === 'km' ? ev.title_km : ev.title}
                     </div>
-                    <div className="text-xs text-slate-500 mt-1.5 space-y-1 tabular-nums">
+                    <div className="text-xs text-[#64716B] dark:text-[#89958E] mt-1.5 space-y-1 tabular-nums">
                       <div className="inline-flex items-center gap-1.5 whitespace-nowrap">
                         <Clock className="w-3 h-3 shrink-0" />
                         <span>{ev.start_time}–{ev.end_time}</span>
@@ -564,8 +603,8 @@ export const CalendarModule: React.FC = () => {
             )}
           </div>
 
-          <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5">
-            <h3 className="text-sm font-bold text-slate-900 dark:text-white mb-3">{tr('category')}</h3>
+          <div className="rounded-[20px] bg-white dark:bg-[#16221B] border border-[#202938]/8 dark:border-white/10 p-5">
+            <h3 className="text-sm font-bold text-[#202938] dark:text-white mb-3">{tr('category')}</h3>
             <div className="grid grid-cols-2 gap-2">
               {categories.map((cat) => (
                 <button
@@ -689,17 +728,25 @@ export const CalendarModule: React.FC = () => {
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <form onSubmit={handleSaveEvent} className="mt-4 space-y-4">
+            <form noValidate onSubmit={handleSaveEvent} className="mt-4 space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-medium mb-1">{tr('eventTitle')} *</label>
                   <input
                     type="text"
-                    required
                     value={formState.title}
-                    onChange={(e) => setFormState({ ...formState, title: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"
+                    onChange={(e) => {
+                      setFormState({ ...formState, title: e.target.value });
+                      clearFormError('title');
+                    }}
+                    aria-invalid={Boolean(formErrors.title)}
+                    className={`w-full px-3 py-2 rounded-lg border bg-white dark:bg-slate-800 text-sm ${
+                      formErrors.title ? 'border-red-500 dark:border-red-400' : 'border-slate-300 dark:border-slate-700'
+                    }`}
                   />
+                  {formErrors.title && (
+                    <p className="mt-1 text-[11px] font-medium text-[#B93A25] dark:text-red-300">{formErrors.title}</p>
+                  )}
                 </div>
                 <div>
                   <label className="block text-xs font-medium mb-1">{tr('eventTitleKm')}</label>
@@ -725,54 +772,82 @@ export const CalendarModule: React.FC = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium mb-1">{tr('locationLabel')}</label>
+                  <label className="block text-xs font-medium mb-1">{tr('locationLabel')} *</label>
                   <input
                     type="text"
-                    required
                     value={formState.location}
-                    onChange={(e) => setFormState({ ...formState, location: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"
+                    onChange={(e) => {
+                      setFormState({ ...formState, location: e.target.value });
+                      clearFormError('location');
+                    }}
+                    aria-invalid={Boolean(formErrors.location)}
+                    className={`w-full px-3 py-2 rounded-lg border bg-white dark:bg-slate-800 text-sm ${
+                      formErrors.location ? 'border-red-500 dark:border-red-400' : 'border-slate-300 dark:border-slate-700'
+                    }`}
                   />
+                  {formErrors.location && (
+                    <p className="mt-1 text-[11px] font-medium text-[#B93A25] dark:text-red-300">{formErrors.location}</p>
+                  )}
                 </div>
                 <div>
-                  <label className="block text-xs font-medium mb-1">{tr('startDate')}</label>
+                  <label className="block text-xs font-medium mb-1">{tr('startDate')} *</label>
                   <input
                     type="date"
-                    required
                     value={formState.start_date}
-                    onChange={(e) => setFormState({ ...formState, start_date: e.target.value })}
+                    onChange={(e) => {
+                      setFormState({ ...formState, start_date: e.target.value });
+                      clearFormError('end_date');
+                    }}
                     className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium mb-1">{tr('endDate')}</label>
+                  <label className="block text-xs font-medium mb-1">{tr('endDate')} *</label>
                   <input
                     type="date"
-                    required
                     value={formState.end_date}
-                    onChange={(e) => setFormState({ ...formState, end_date: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"
+                    onChange={(e) => {
+                      setFormState({ ...formState, end_date: e.target.value });
+                      clearFormError('end_date');
+                    }}
+                    aria-invalid={Boolean(formErrors.end_date)}
+                    className={`w-full px-3 py-2 rounded-lg border bg-white dark:bg-slate-800 text-sm ${
+                      formErrors.end_date ? 'border-red-500 dark:border-red-400' : 'border-slate-300 dark:border-slate-700'
+                    }`}
                   />
+                  {formErrors.end_date && (
+                    <p className="mt-1 text-[11px] font-medium text-[#B93A25] dark:text-red-300">{formErrors.end_date}</p>
+                  )}
                 </div>
                 <div>
-                  <label className="block text-xs font-medium mb-1">{tr('startTime')}</label>
+                  <label className="block text-xs font-medium mb-1">{tr('startTime')} *</label>
                   <input
                     type="time"
-                    required
                     value={formState.start_time}
-                    onChange={(e) => setFormState({ ...formState, start_time: e.target.value })}
+                    onChange={(e) => {
+                      setFormState({ ...formState, start_time: e.target.value });
+                      clearFormError('end_time');
+                    }}
                     className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium mb-1">{tr('endTime')}</label>
+                  <label className="block text-xs font-medium mb-1">{tr('endTime')} *</label>
                   <input
                     type="time"
-                    required
                     value={formState.end_time}
-                    onChange={(e) => setFormState({ ...formState, end_time: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"
+                    onChange={(e) => {
+                      setFormState({ ...formState, end_time: e.target.value });
+                      clearFormError('end_time');
+                    }}
+                    aria-invalid={Boolean(formErrors.end_time)}
+                    className={`w-full px-3 py-2 rounded-lg border bg-white dark:bg-slate-800 text-sm ${
+                      formErrors.end_time ? 'border-red-500 dark:border-red-400' : 'border-slate-300 dark:border-slate-700'
+                    }`}
                   />
+                  {formErrors.end_time && (
+                    <p className="mt-1 text-[11px] font-medium text-[#B93A25] dark:text-red-300">{formErrors.end_time}</p>
+                  )}
                 </div>
                 <div>
                   <label className="block text-xs font-medium mb-1">{tr('teacherLabel')}</label>
@@ -816,15 +891,16 @@ export const CalendarModule: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowCreateModal(false)}
-                  className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold"
+                  className="min-h-[40px] px-4 py-2 rounded-full border border-slate-300 dark:border-slate-700 text-xs font-semibold"
                 >
                   {tr('cancel')}
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-lg bg-[#087A50] hover:bg-[#075638] text-white text-xs font-semibold"
+                  disabled={saving}
+                  className="min-h-[40px] px-5 py-2 rounded-full bg-[#087A50] hover:bg-[#075638] text-white text-xs font-semibold disabled:opacity-60"
                 >
-                  {tr('save')}
+                  {saving ? tr('loading') : tr('save')}
                 </button>
               </div>
             </form>

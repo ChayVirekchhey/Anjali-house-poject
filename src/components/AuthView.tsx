@@ -15,6 +15,15 @@ import {
 import { useApp } from '../context/AppContext';
 import { ANJALI_LOGO_PATH } from '../i18n/translations';
 import { apiRequest } from '../utils/api';
+import { isValidUsername, normalizeUsernameInput, suggestUsernameFromName } from '../utils/usernameHelpers';
+import {
+  compactErrors,
+  hasFieldErrors,
+  validateEmail,
+  validateMinLength,
+  validateRequired,
+  type FieldErrors,
+} from '../utils/formValidation';
 import { PWAInstallButton } from './PWAComponents';
 
 type AuthScreenMode = 'login' | 'register' | 'forgot' | 'about';
@@ -27,7 +36,19 @@ const DEFAULT_TEACHERS = [
 ];
 
 export const AuthView: React.FC = () => {
-  const { lang, toggleLang, theme, toggleTheme, tr, needsAdminSetup, adminEmailHint, login, register, claimAdmin } = useApp();
+  const {
+    lang,
+    toggleLang,
+    theme,
+    toggleTheme,
+    tr,
+    needsAdminSetup,
+    adminEmailHint,
+    login,
+    loginWithGoogle,
+    register,
+    claimAdmin,
+  } = useApp();
 
   const [portal, setPortal] = useState<PortalKind>('STAFF_ADMIN');
   const [staffRole, setStaffRole] = useState<'ADMIN' | 'STAFF'>('ADMIN');
@@ -49,6 +70,7 @@ export const AuthView: React.FC = () => {
     password: '',
     confirmPassword: '',
   });
+  const [usernameManuallyEdited, setUsernameManuallyEdited] = useState(false);
 
   // Forgot/Reset fields
   const [resetEmail, setResetEmail] = useState('');
@@ -59,11 +81,22 @@ export const AuthView: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+
+  const clearFieldError = (key: string) => {
+    setFieldErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  };
 
   const switchPortal = (nextPortal: PortalKind) => {
     setPortal(nextPortal);
     setError('');
     setNotice('');
+    setFieldErrors({});
     if (mode === 'about' || mode === 'forgot') setMode('login');
     if (nextPortal === 'STAFF_ADMIN' && mode === 'register') setMode('login');
     if (nextPortal === 'STUDENT') {
@@ -76,36 +109,42 @@ export const AuthView: React.FC = () => {
   const openRegister = () => {
     setPortal('STUDENT');
     setMode('register');
+    setUsernameManuallyEdited(false);
     setError('');
     setNotice('');
+    setFieldErrors({});
   };
 
   const selectStaffRole = (nextRole: 'ADMIN' | 'STAFF') => {
     setStaffRole(nextRole);
     setError('');
+    setFieldErrors({});
     setIdentifier(nextRole === 'ADMIN' ? adminEmailHint || 'admin@anjalihouse.org' : DEFAULT_TEACHERS[0].email);
   };
 
   const handleClaimAdmin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    if (password.length < 6) {
-      setError(lang === 'km' ? 'ពាក្យសម្ងាត់ត្រូវមានយ៉ាងតិច ៦ តួអក្សរ។' : 'Password must be at least 6 characters.');
-      return;
-    }
-    if (password !== confirmPassword) {
-      setError(lang === 'km' ? 'ពាក្យសម្ងាត់មិនផ្គូផ្គងគ្នាទេ។' : 'Passwords do not match.');
-      return;
-    }
     const resolvedTeacherPass = sameForTeachers ? password : teacherSetupPass;
-    if (resolvedTeacherPass && resolvedTeacherPass.length < 6) {
-      setError(
-        lang === 'km'
-          ? 'ពាក្យសម្ងាត់គ្រូបង្រៀនត្រូវមានយ៉ាងតិច ៦ តួអក្សរ។'
-          : 'Default teacher password must be at least 6 characters.'
-      );
-      return;
-    }
+    const errs = compactErrors({
+      claimPassword: validateMinLength(password, 6, lang, 'Password', 'ពាក្យសម្ងាត់'),
+      claimConfirm:
+        validateRequired(confirmPassword, lang, 'Confirm Password', 'បញ្ជាក់ពាក្យសម្ងាត់') ||
+        (password !== confirmPassword
+          ? lang === 'km'
+            ? 'ពាក្យសម្ងាត់មិនផ្គូផ្គងគ្នាទេ។'
+            : 'Passwords do not match.'
+          : undefined),
+      claimTeacherPass:
+        !sameForTeachers && resolvedTeacherPass && resolvedTeacherPass.length < 6
+          ? lang === 'km'
+            ? 'ពាក្យសម្ងាត់គ្រូបង្រៀនត្រូវមានយ៉ាងតិច ៦ តួអក្សរ។'
+            : 'Default teacher password must be at least 6 characters.'
+          : undefined,
+    });
+    setFieldErrors(errs);
+    if (hasFieldErrors(errs)) return;
+
     setSubmitting(true);
     try {
       await claimAdmin(password, resolvedTeacherPass || undefined);
@@ -119,6 +158,13 @@ export const AuthView: React.FC = () => {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    const errs = compactErrors({
+      identifier: validateRequired(identifier, lang, 'Username or Email', 'ឈ្មោះអ្នកប្រើប្រាស់ ឬអ៊ីមែល'),
+      password: validateRequired(password, lang, 'Password', 'ពាក្យសម្ងាត់'),
+    });
+    setFieldErrors(errs);
+    if (hasFieldErrors(errs)) return;
+
     setSubmitting(true);
     try {
       await login(identifier, password, portal);
@@ -129,23 +175,50 @@ export const AuthView: React.FC = () => {
     }
   };
 
+  const handleGoogleSignIn = async () => {
+    setError('');
+    setNotice('');
+    setFieldErrors({});
+    setSubmitting(true);
+    try {
+      await loginWithGoogle(portal);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Google sign-in failed');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    if (regForm.password.length < 6) {
-      setError(lang === 'km' ? 'ពាក្យសម្ងាត់ត្រូវមានយ៉ាងតិច ៦ តួអក្សរ។' : 'Password must be at least 6 characters.');
-      return;
-    }
-    if (regForm.password !== regForm.confirmPassword) {
-      setError(lang === 'km' ? 'ពាក្យសម្ងាត់មិនផ្គូផ្គងគ្នាទេ។' : 'Passwords do not match.');
-      return;
-    }
+    const normalizedUsername = normalizeUsernameInput(regForm.username);
+    const errs = compactErrors({
+      full_name: validateRequired(regForm.full_name, lang, 'Full Name', 'ឈ្មោះពេញ'),
+      username: !isValidUsername(normalizedUsername)
+        ? lang === 'km'
+          ? 'ឈ្មោះអ្នកប្រើប្រាស់ត្រូវមានយ៉ាងតិច ៣ តួអក្សរឡាតាំង ឬលេខ (គ្មានដកឃ្លា ហើយមិនបាច់មានសញ្ញាចុច . ទេ)។'
+          : 'Username must be at least 3 letters or numbers (no spaces; dots are optional).'
+        : undefined,
+      email: validateEmail(regForm.email, lang),
+      regPassword: validateMinLength(regForm.password, 6, lang, 'Password', 'ពាក្យសម្ងាត់'),
+      regConfirm:
+        validateRequired(regForm.confirmPassword, lang, 'Confirm Password', 'បញ្ជាក់ពាក្យសម្ងាត់') ||
+        (regForm.password !== regForm.confirmPassword
+          ? lang === 'km'
+            ? 'ពាក្យសម្ងាត់មិនផ្គូផ្គងគ្នាទេ។'
+            : 'Passwords do not match.'
+          : undefined),
+    });
+    setFieldErrors(errs);
+    if (hasFieldErrors(errs)) return;
+
     setSubmitting(true);
     try {
       await register({
         full_name: regForm.full_name,
         full_name_km: regForm.full_name_km,
-        username: regForm.username,
+        username: normalizedUsername,
         email: regForm.email,
         phone: regForm.phone,
         password: regForm.password,
@@ -161,6 +234,17 @@ export const AuthView: React.FC = () => {
     e.preventDefault();
     setError('');
     setNotice('');
+    const errs = compactErrors({
+      resetEmail: validateEmail(resetEmail, lang),
+      resetCode: resetStep === 'verify' ? validateRequired(resetCode, lang, 'Reset Code', 'លេខកូដកំណត់ឡើងវិញ') : undefined,
+      newPassword:
+        resetStep === 'verify'
+          ? validateMinLength(newPassword, 6, lang, 'New Password', 'ពាក្យសម្ងាត់ថ្មី')
+          : undefined,
+    });
+    setFieldErrors(errs);
+    if (hasFieldErrors(errs)) return;
+
     setSubmitting(true);
     try {
       if (resetStep === 'request') {
@@ -187,29 +271,30 @@ export const AuthView: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#EEF1EF] dark:bg-[#0E1411] text-[#1A1F1C] dark:text-[#F1F5F2] flex flex-col justify-between">
+    <div className="min-h-screen bg-[#F7F9FC] dark:bg-[#0B1510] text-[#202938] dark:text-white flex flex-col justify-between">
       {/* Compact Header */}
-      <header className="w-full h-14 border-b border-black/8 dark:border-white/10 bg-[#F8F9F8] dark:bg-[#161E1A] px-4 sm:px-6 flex items-center justify-between gap-3 shrink-0">
-        <div className="flex items-center gap-2.5 min-w-0">
+      <header className="w-full min-h-[56px] border-b border-[#202938]/8 dark:border-white/10 bg-white dark:bg-[#16221B] px-3 sm:px-6 py-2 flex items-center justify-between gap-2 shrink-0">
+        <div className="flex items-center gap-2 min-w-0">
           <img
             src={ANJALI_LOGO_PATH}
             alt="Anjali House NGO"
             className="h-8 w-auto object-contain shrink-0"
           />
-          <span className="text-sm sm:text-base font-semibold text-[#087A50] dark:text-[#34D399] truncate">
+          <span className="text-xs sm:text-base font-semibold text-[#087A50] dark:text-[#CFFF35] truncate">
             {tr('appName')}
           </span>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <PWAInstallButton compact />
           <button
             type="button"
             onClick={() => {
               setError('');
+              setFieldErrors({});
               setMode(mode === 'about' ? 'login' : 'about');
             }}
-            className="min-h-[36px] px-3 py-1.5 rounded-full text-xs font-medium text-[#5E6B64] dark:text-[#9BA8A1] hover:bg-black/5 dark:hover:bg-white/5 transition-colors whitespace-nowrap"
+            className="min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-medium text-[#64716B] dark:text-[#89958E] hover:bg-black/5 dark:hover:bg-white/5 transition-colors whitespace-nowrap"
           >
             {mode === 'about' ? tr('login') : tr('nav_about')}
           </button>
@@ -217,25 +302,25 @@ export const AuthView: React.FC = () => {
             type="button"
             onClick={toggleLang}
             aria-label="Switch language"
-            className="min-h-[36px] inline-flex items-center gap-1.5 rounded-full border border-black/10 dark:border-white/15 bg-white dark:bg-[#1D2722] px-3 py-1.5 text-xs font-semibold hover:bg-black/5 dark:hover:bg-white/5 transition-colors whitespace-nowrap"
+            className="min-h-[38px] inline-flex items-center gap-1 sm:gap-1.5 rounded-full border border-[#202938]/10 dark:border-white/15 bg-white dark:bg-[#0B1510] px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold hover:bg-black/5 dark:hover:bg-white/5 transition-colors whitespace-nowrap"
           >
-            <Globe className="w-3.5 h-3.5 text-[#087A50]" />
+            <Globe className="w-3.5 h-3.5 text-[#087A50] dark:text-[#CFFF35]" />
             <span>{lang === 'en' ? 'ខ្មែរ' : 'EN'}</span>
           </button>
           <button
             type="button"
             onClick={toggleTheme}
             aria-label="Toggle light or dark mode"
-            className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-full border border-black/10 dark:border-white/15 bg-white dark:bg-[#1D2722] p-2 hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
+            className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-full border border-[#202938]/10 dark:border-white/15 bg-white dark:bg-[#0B1510] p-2 hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
           >
-            {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4 text-[#F2B33D]" />}
+            {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4 text-[#CFFF35]" />}
           </button>
         </div>
       </header>
 
       {/* Single-Page Unified Split Container */}
       <main className="flex-1 flex items-center justify-center px-3 sm:px-6 py-6">
-        <div className="w-full max-w-5xl rounded-[24px] overflow-hidden shadow-sm border border-black/8 dark:border-white/10 bg-[#F8F9F8] dark:bg-[#161E1A] grid grid-cols-1 lg:grid-cols-12">
+        <div className="w-full max-w-5xl rounded-[24px] overflow-hidden shadow-sm border border-[#202938]/8 dark:border-white/10 bg-white dark:bg-[#16221B] grid grid-cols-1 lg:grid-cols-12">
           {/* Left Visual Showcase */}
           <section className="lg:col-span-6 relative overflow-hidden bg-[#063E29] text-white">
             <img
@@ -308,32 +393,32 @@ export const AuthView: React.FC = () => {
           </section>
 
           {/* Right Form Side */}
-          <section className="lg:col-span-6 p-6 sm:p-8 flex flex-col justify-center bg-[#F8F9F8] dark:bg-[#161E1A]">
+          <section className="lg:col-span-6 p-4 sm:p-8 flex flex-col justify-center bg-white dark:bg-[#16221B]">
             {(mode === 'login' || mode === 'register') && (
-              <div className="mb-5 grid grid-cols-2 gap-1.5 rounded-full bg-black/5 dark:bg-white/10 p-1">
+              <div className="mb-5 grid grid-cols-2 gap-1 rounded-full bg-[#F7F9FC] dark:bg-[#0B1510] p-1">
                 <button
                   type="button"
                   onClick={() => switchPortal('STAFF_ADMIN')}
-                  className={`min-h-[40px] flex items-center justify-center gap-1.5 py-2 px-3 rounded-full text-xs font-semibold transition-all whitespace-nowrap ${
+                  className={`min-h-[42px] flex items-center justify-center gap-1 sm:gap-1.5 py-2 px-2 sm:px-3 rounded-full text-[11px] sm:text-xs font-semibold transition-all min-w-0 ${
                     portal === 'STAFF_ADMIN'
-                      ? 'bg-[#1A1F1C] dark:bg-white text-white dark:text-[#1A1F1C] shadow-xs'
-                      : 'text-[#5E6B64] dark:text-[#9BA8A1]'
+                      ? 'bg-[#202938] dark:bg-white text-white dark:text-[#202938] shadow-xs'
+                      : 'text-[#64716B] dark:text-[#89958E]'
                   }`}
                 >
                   <UserCheck className="w-3.5 h-3.5 shrink-0" />
-                  <span>{lang === 'km' ? 'Admin & គ្រូ' : 'Admin & Teacher'}</span>
+                  <span className="truncate">{lang === 'km' ? 'Admin & គ្រូ' : 'Admin & Teacher'}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => switchPortal('STUDENT')}
-                  className={`min-h-[40px] flex items-center justify-center gap-1.5 py-2 px-3 rounded-full text-xs font-semibold transition-all whitespace-nowrap ${
+                  className={`min-h-[42px] flex items-center justify-center gap-1 sm:gap-1.5 py-2 px-2 sm:px-3 rounded-full text-[11px] sm:text-xs font-semibold transition-all min-w-0 ${
                     portal === 'STUDENT'
                       ? 'bg-[#087A50] text-white shadow-xs'
                       : 'text-[#5E6B64] dark:text-[#9BA8A1]'
                   }`}
                 >
                   <Users className="w-3.5 h-3.5 shrink-0" />
-                  <span>{lang === 'km' ? 'សិស្ស / អាណាព្យាបាល' : 'Student / Guardian'}</span>
+                  <span className="truncate">{lang === 'km' ? 'សិស្ស / អាណាព្យាបាល' : 'Student / Guardian'}</span>
                 </button>
               </div>
             )}
@@ -355,7 +440,7 @@ export const AuthView: React.FC = () => {
                 </button>
               </div>
             ) : portal === 'STAFF_ADMIN' && needsAdminSetup ? (
-              <form onSubmit={handleClaimAdmin} className="space-y-3.5">
+              <form noValidate onSubmit={handleClaimAdmin} className="space-y-3.5">
                 <div className="flex items-start gap-3">
                   <div className="p-2.5 rounded-2xl bg-[#E4F2EC] dark:bg-emerald-950/60 text-[#087A50]">
                     <ShieldCheck className="w-5 h-5" />
@@ -380,25 +465,31 @@ export const AuthView: React.FC = () => {
                     type="text"
                     readOnly
                     value={adminEmailHint}
-                    className="w-full px-3.5 py-2.5 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#1D2722] text-sm"
+                    className="w-full px-3.5 py-2.5 rounded-2xl border border-black/10 dark:border-white/10 bg-[#F7F9FC] dark:bg-[#0B1510] text-sm"
                   />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label htmlFor="claim-password" className="block text-xs font-medium mb-1">
-                      {tr('password')}
+                      {tr('password')} *
                     </label>
                     <div className="relative">
                       <input
                         id="claim-password"
                         type={showPass ? 'text' : 'password'}
-                        required
-                        minLength={6}
                         value={password}
-                        onChange={(e) => setPassword(e.target.value)}
+                        onChange={(e) => {
+                          setPassword(e.target.value);
+                          clearFieldError('claimPassword');
+                        }}
                         placeholder="Min 6 chars"
-                        className="w-full px-3.5 py-2.5 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#1D2722] text-sm"
+                        aria-invalid={Boolean(fieldErrors.claimPassword)}
+                        className={`w-full px-3.5 py-2.5 rounded-2xl border bg-[#F7F9FC] dark:bg-[#0B1510] text-sm ${
+                          fieldErrors.claimPassword
+                            ? 'border-red-500 dark:border-red-400'
+                            : 'border-black/10 dark:border-white/10'
+                        }`}
                       />
                       <button
                         type="button"
@@ -409,24 +500,40 @@ export const AuthView: React.FC = () => {
                         {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
                     </div>
+                    {fieldErrors.claimPassword && (
+                      <p className="mt-1 text-[11px] font-medium text-[#B93A25] dark:text-red-300">
+                        {fieldErrors.claimPassword}
+                      </p>
+                    )}
                   </div>
                   <div>
                     <label htmlFor="claim-confirm" className="block text-xs font-medium mb-1">
-                      {tr('confirmPassword')}
+                      {tr('confirmPassword')} *
                     </label>
                     <input
                       id="claim-confirm"
                       type={showPass ? 'text' : 'password'}
-                      required
-                      minLength={6}
                       value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#1D2722] text-sm"
+                      onChange={(e) => {
+                        setConfirmPassword(e.target.value);
+                        clearFieldError('claimConfirm');
+                      }}
+                      aria-invalid={Boolean(fieldErrors.claimConfirm)}
+                      className={`w-full px-3.5 py-2.5 rounded-2xl border bg-[#F7F9FC] dark:bg-[#0B1510] text-sm ${
+                        fieldErrors.claimConfirm
+                          ? 'border-red-500 dark:border-red-400'
+                          : 'border-black/10 dark:border-white/10'
+                      }`}
                     />
+                    {fieldErrors.claimConfirm && (
+                      <p className="mt-1 text-[11px] font-medium text-[#B93A25] dark:text-red-300">
+                        {fieldErrors.claimConfirm}
+                      </p>
+                    )}
                   </div>
                 </div>
 
-                <label className="flex items-center gap-2 rounded-2xl bg-white dark:bg-[#1D2722] border border-black/8 dark:border-white/10 px-3.5 py-2.5 text-xs cursor-pointer">
+                <label className="flex items-center gap-2 rounded-2xl bg-[#F7F9FC] dark:bg-[#0B1510] border border-black/8 dark:border-white/10 px-3.5 py-2.5 text-xs cursor-pointer">
                   <input
                     type="checkbox"
                     checked={sameForTeachers}
@@ -448,11 +555,22 @@ export const AuthView: React.FC = () => {
                     <input
                       id="claim-teacher-pass"
                       type={showPass ? 'text' : 'password'}
-                      minLength={6}
                       value={teacherSetupPass}
-                      onChange={(e) => setTeacherSetupPass(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#1D2722] text-sm"
+                      onChange={(e) => {
+                        setTeacherSetupPass(e.target.value);
+                        clearFieldError('claimTeacherPass');
+                      }}
+                      className={`w-full px-3.5 py-2.5 rounded-2xl border bg-[#F7F9FC] dark:bg-[#0B1510] text-sm ${
+                        fieldErrors.claimTeacherPass
+                          ? 'border-red-500 dark:border-red-400'
+                          : 'border-black/10 dark:border-white/10'
+                      }`}
                     />
+                    {fieldErrors.claimTeacherPass && (
+                      <p className="mt-1 text-[11px] font-medium text-[#B93A25] dark:text-red-300">
+                        {fieldErrors.claimTeacherPass}
+                      </p>
+                    )}
                   </div>
                 )}
 
@@ -462,6 +580,21 @@ export const AuthView: React.FC = () => {
                   className="w-full min-h-[44px] px-4 rounded-full bg-[#1A1F1C] dark:bg-white text-white dark:text-[#1A1F1C] font-semibold text-sm transition-opacity hover:opacity-90 disabled:opacity-60"
                 >
                   {submitting ? '...' : tr('claimAdminBtn')}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={handleGoogleSignIn}
+                  className="w-full min-h-[44px] px-4 rounded-full border border-black/10 dark:border-white/15 bg-white dark:bg-[#1D2722] text-[#1A1F1C] dark:text-[#F1F5F2] font-semibold text-sm transition-colors hover:bg-black/5 dark:hover:bg-white/5 disabled:opacity-60 flex items-center justify-center gap-2.5"
+                >
+                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+                    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+                    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
+                    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
+                  </svg>
+                  <span>{tr('googleSignIn')}</span>
                 </button>
 
                 <button
@@ -478,7 +611,7 @@ export const AuthView: React.FC = () => {
                 </button>
               </form>
             ) : mode === 'register' ? (
-              <form onSubmit={handleRegister} className="space-y-3.5">
+              <form noValidate onSubmit={handleRegister} className="space-y-3.5">
                 <div className="flex items-center justify-between gap-2">
                   <div>
                     <h2 className="text-xl font-semibold leading-tight">{tr('registerTitle')}</h2>
@@ -500,12 +633,33 @@ export const AuthView: React.FC = () => {
                     <input
                       id="reg-fullname"
                       type="text"
-                      required
+                      autoComplete="name"
                       value={regForm.full_name}
-                      onChange={(e) => setRegForm({ ...regForm, full_name: e.target.value })}
+                      onChange={(e) => {
+                        const nextFullName = e.target.value;
+                        setRegForm((prev) => ({
+                          ...prev,
+                          full_name: nextFullName,
+                          username: usernameManuallyEdited
+                            ? prev.username
+                            : suggestUsernameFromName(nextFullName),
+                        }));
+                        clearFieldError('full_name');
+                        if (!usernameManuallyEdited) clearFieldError('username');
+                      }}
                       placeholder="Sokha Chan"
-                      className="w-full px-3.5 py-2.5 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#1D2722] text-sm"
+                      aria-invalid={Boolean(fieldErrors.full_name)}
+                      className={`w-full px-3.5 py-2.5 rounded-2xl border bg-[#F7F9FC] dark:bg-[#0B1510] text-sm ${
+                        fieldErrors.full_name
+                          ? 'border-red-500 dark:border-red-400'
+                          : 'border-black/10 dark:border-white/10'
+                      }`}
                     />
+                    {fieldErrors.full_name && (
+                      <p className="mt-1 text-[11px] font-medium text-[#B93A25] dark:text-red-300">
+                        {fieldErrors.full_name}
+                      </p>
+                    )}
                   </div>
                   <div>
                     <label htmlFor="reg-fullname-km" className="block text-xs font-medium mb-1">
@@ -517,7 +671,7 @@ export const AuthView: React.FC = () => {
                       value={regForm.full_name_km}
                       onChange={(e) => setRegForm({ ...regForm, full_name_km: e.target.value })}
                       placeholder="សុខា ចាន់"
-                      className="w-full px-3.5 py-2.5 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#1D2722] text-sm"
+                      className="w-full px-3.5 py-2.5 rounded-2xl border border-black/10 dark:border-white/10 bg-[#F7F9FC] dark:bg-[#0B1510] text-sm"
                     />
                   </div>
                 </div>
@@ -530,12 +684,37 @@ export const AuthView: React.FC = () => {
                     <input
                       id="reg-username"
                       type="text"
-                      required
+                      autoComplete="username"
                       value={regForm.username}
-                      onChange={(e) => setRegForm({ ...regForm, username: e.target.value })}
-                      placeholder="sokha.student"
-                      className="w-full px-3.5 py-2.5 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#1D2722] text-sm"
+                      onChange={(e) => {
+                        const nextUsername = normalizeUsernameInput(e.target.value);
+                        setUsernameManuallyEdited(nextUsername.length > 0);
+                        setRegForm({ ...regForm, username: nextUsername });
+                        clearFieldError('username');
+                      }}
+                      aria-describedby="reg-username-hint"
+                      aria-invalid={Boolean(fieldErrors.username)}
+                      placeholder="sokha123"
+                      className={`w-full px-3.5 py-2.5 rounded-2xl border bg-[#F7F9FC] dark:bg-[#0B1510] text-sm ${
+                        fieldErrors.username
+                          ? 'border-red-500 dark:border-red-400'
+                          : 'border-black/10 dark:border-white/10'
+                      }`}
                     />
+                    {fieldErrors.username ? (
+                      <p className="mt-1 text-[11px] font-medium text-[#B93A25] dark:text-red-300">
+                        {fieldErrors.username}
+                      </p>
+                    ) : (
+                      <p
+                        id="reg-username-hint"
+                        className="mt-1 text-[11px] text-[#5E6B64] dark:text-[#9BA8A1]"
+                      >
+                        {lang === 'km'
+                          ? 'អក្សរឡាតាំង ឬលេខ (មិនបាច់មានសញ្ញាចុច . ទេ)'
+                          : 'Letters or numbers only (no dot . required)'}
+                      </p>
+                    )}
                   </div>
                   <div>
                     <label htmlFor="reg-phone" className="block text-xs font-medium mb-1">
@@ -543,11 +722,13 @@ export const AuthView: React.FC = () => {
                     </label>
                     <input
                       id="reg-phone"
-                      type="text"
+                      type="tel"
+                      inputMode="tel"
+                      autoComplete="tel"
                       value={regForm.phone}
                       onChange={(e) => setRegForm({ ...regForm, phone: e.target.value })}
                       placeholder="+855 12 000 000"
-                      className="w-full px-3.5 py-2.5 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#1D2722] text-sm"
+                      className="w-full px-3.5 py-2.5 rounded-2xl border border-black/10 dark:border-white/10 bg-[#F7F9FC] dark:bg-[#0B1510] text-sm"
                     />
                   </div>
                 </div>
@@ -559,12 +740,26 @@ export const AuthView: React.FC = () => {
                   <input
                     id="reg-email"
                     type="email"
-                    required
+                    inputMode="email"
+                    autoComplete="email"
                     value={regForm.email}
-                    onChange={(e) => setRegForm({ ...regForm, email: e.target.value })}
+                    onChange={(e) => {
+                      setRegForm({ ...regForm, email: e.target.value });
+                      clearFieldError('email');
+                    }}
                     placeholder="sokha@example.com"
-                    className="w-full px-3.5 py-2.5 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#1D2722] text-sm"
+                    aria-invalid={Boolean(fieldErrors.email)}
+                    className={`w-full px-3.5 py-2.5 rounded-2xl border bg-[#F7F9FC] dark:bg-[#0B1510] text-sm ${
+                      fieldErrors.email
+                        ? 'border-red-500 dark:border-red-400'
+                        : 'border-black/10 dark:border-white/10'
+                    }`}
                   />
+                  {fieldErrors.email && (
+                    <p className="mt-1 text-[11px] font-medium text-[#B93A25] dark:text-red-300">
+                      {fieldErrors.email}
+                    </p>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -576,12 +771,19 @@ export const AuthView: React.FC = () => {
                       <input
                         id="reg-password"
                         type={showPass ? 'text' : 'password'}
-                        required
-                        minLength={6}
+                        autoComplete="new-password"
                         value={regForm.password}
-                        onChange={(e) => setRegForm({ ...regForm, password: e.target.value })}
+                        onChange={(e) => {
+                          setRegForm({ ...regForm, password: e.target.value });
+                          clearFieldError('regPassword');
+                        }}
                         placeholder="Min 6 chars"
-                        className="w-full px-3.5 py-2.5 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#1D2722] text-sm"
+                        aria-invalid={Boolean(fieldErrors.regPassword)}
+                        className={`w-full px-3.5 py-2.5 rounded-2xl border bg-[#F7F9FC] dark:bg-[#0B1510] text-sm ${
+                          fieldErrors.regPassword
+                            ? 'border-red-500 dark:border-red-400'
+                            : 'border-black/10 dark:border-white/10'
+                        }`}
                       />
                       <button
                         type="button"
@@ -592,6 +794,11 @@ export const AuthView: React.FC = () => {
                         {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
                     </div>
+                    {fieldErrors.regPassword && (
+                      <p className="mt-1 text-[11px] font-medium text-[#B93A25] dark:text-red-300">
+                        {fieldErrors.regPassword}
+                      </p>
+                    )}
                   </div>
                   <div>
                     <label htmlFor="reg-confirm" className="block text-xs font-medium mb-1">
@@ -600,12 +807,24 @@ export const AuthView: React.FC = () => {
                     <input
                       id="reg-confirm"
                       type={showPass ? 'text' : 'password'}
-                      required
-                      minLength={6}
+                      autoComplete="new-password"
                       value={regForm.confirmPassword}
-                      onChange={(e) => setRegForm({ ...regForm, confirmPassword: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#1D2722] text-sm"
+                      onChange={(e) => {
+                        setRegForm({ ...regForm, confirmPassword: e.target.value });
+                        clearFieldError('regConfirm');
+                      }}
+                      aria-invalid={Boolean(fieldErrors.regConfirm)}
+                      className={`w-full px-3.5 py-2.5 rounded-2xl border bg-[#F7F9FC] dark:bg-[#0B1510] text-sm ${
+                        fieldErrors.regConfirm
+                          ? 'border-red-500 dark:border-red-400'
+                          : 'border-black/10 dark:border-white/10'
+                      }`}
                     />
+                    {fieldErrors.regConfirm && (
+                      <p className="mt-1 text-[11px] font-medium text-[#B93A25] dark:text-red-300">
+                        {fieldErrors.regConfirm}
+                      </p>
+                    )}
                   </div>
                 </div>
 
@@ -615,7 +834,7 @@ export const AuthView: React.FC = () => {
                   className="w-full min-h-[44px] px-5 rounded-full bg-[#087A50] hover:bg-[#065E3D] text-white font-semibold text-sm transition-colors disabled:opacity-60 flex items-center justify-center gap-2"
                 >
                   <UserPlus className="w-4 h-4" />
-                  <span>{submitting ? '...' : tr('createStudentAccount')}</span>
+                  <span>{submitting ? tr('loading') : tr('createStudentAccount')}</span>
                 </button>
 
                 <div className="text-center pt-1">
@@ -623,6 +842,7 @@ export const AuthView: React.FC = () => {
                     type="button"
                     onClick={() => {
                       setError('');
+                      setFieldErrors({});
                       setMode('login');
                     }}
                     className="text-xs font-semibold text-[#087A50] dark:text-emerald-400 hover:underline"
@@ -632,7 +852,7 @@ export const AuthView: React.FC = () => {
                 </div>
               </form>
             ) : mode === 'forgot' ? (
-              <form onSubmit={handleForgot} className="space-y-4">
+              <form noValidate onSubmit={handleForgot} className="space-y-4">
                 <h2 className="text-xl font-semibold">{tr('resetPassword')}</h2>
                 {error && (
                   <div role="alert" className="p-3 rounded-2xl bg-red-50 dark:bg-red-950/50 text-xs text-[#B93A25] dark:text-red-300">
@@ -645,57 +865,106 @@ export const AuthView: React.FC = () => {
                   </div>
                 )}
                 <div>
-                  <label className="block text-xs font-medium mb-1">{tr('email')}</label>
+                  <label htmlFor="reset-email" className="block text-xs font-medium mb-1">
+                    {tr('email')} *
+                  </label>
                   <input
+                    id="reset-email"
                     type="email"
-                    required
+                    inputMode="email"
+                    autoComplete="email"
                     value={resetEmail}
-                    onChange={(e) => setResetEmail(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#1D2722] text-sm"
+                    onChange={(e) => {
+                      setResetEmail(e.target.value);
+                      clearFieldError('resetEmail');
+                    }}
+                    aria-invalid={Boolean(fieldErrors.resetEmail)}
+                    className={`w-full px-3.5 py-2.5 rounded-2xl border bg-[#F7F9FC] dark:bg-[#0B1510] text-sm ${
+                      fieldErrors.resetEmail
+                        ? 'border-red-500 dark:border-red-400'
+                        : 'border-black/10 dark:border-white/10'
+                    }`}
                   />
+                  {fieldErrors.resetEmail && (
+                    <p className="mt-1 text-[11px] font-medium text-[#B93A25] dark:text-red-300">
+                      {fieldErrors.resetEmail}
+                    </p>
+                  )}
                 </div>
                 {resetStep === 'verify' && (
                   <>
                     <div>
-                      <label className="block text-xs font-medium mb-1">{tr('resetCode')}</label>
+                      <label htmlFor="reset-code" className="block text-xs font-medium mb-1">
+                        {tr('resetCode')} *
+                      </label>
                       <input
+                        id="reset-code"
                         type="text"
-                        required
                         value={resetCode}
-                        onChange={(e) => setResetCode(e.target.value)}
-                        className="w-full px-3.5 py-2.5 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#1D2722] text-sm"
+                        onChange={(e) => {
+                          setResetCode(e.target.value);
+                          clearFieldError('resetCode');
+                        }}
+                        aria-invalid={Boolean(fieldErrors.resetCode)}
+                        className={`w-full px-3.5 py-2.5 rounded-2xl border bg-[#F7F9FC] dark:bg-[#0B1510] text-sm ${
+                          fieldErrors.resetCode
+                            ? 'border-red-500 dark:border-red-400'
+                            : 'border-black/10 dark:border-white/10'
+                        }`}
                       />
+                      {fieldErrors.resetCode && (
+                        <p className="mt-1 text-[11px] font-medium text-[#B93A25] dark:text-red-300">
+                          {fieldErrors.resetCode}
+                        </p>
+                      )}
                     </div>
                     <div>
-                      <label className="block text-xs font-medium mb-1">{tr('newPassword')}</label>
+                      <label htmlFor="reset-new-password" className="block text-xs font-medium mb-1">
+                        {tr('newPassword')} *
+                      </label>
                       <input
+                        id="reset-new-password"
                         type="password"
-                        required
-                        minLength={6}
                         value={newPassword}
-                        onChange={(e) => setNewPassword(e.target.value)}
-                        className="w-full px-3.5 py-2.5 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#1D2722] text-sm"
+                        onChange={(e) => {
+                          setNewPassword(e.target.value);
+                          clearFieldError('newPassword');
+                        }}
+                        aria-invalid={Boolean(fieldErrors.newPassword)}
+                        className={`w-full px-3.5 py-2.5 rounded-2xl border bg-[#F7F9FC] dark:bg-[#0B1510] text-sm ${
+                          fieldErrors.newPassword
+                            ? 'border-red-500 dark:border-red-400'
+                            : 'border-black/10 dark:border-white/10'
+                        }`}
                       />
+                      {fieldErrors.newPassword && (
+                        <p className="mt-1 text-[11px] font-medium text-[#B93A25] dark:text-red-300">
+                          {fieldErrors.newPassword}
+                        </p>
+                      )}
                     </div>
                   </>
                 )}
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full min-h-[44px] px-4 rounded-full bg-[#1A1F1C] dark:bg-white text-white dark:text-[#1A1F1C] font-semibold text-sm"
+                  className="w-full min-h-[44px] px-4 rounded-full bg-[#1A1F1C] dark:bg-white text-white dark:text-[#1A1F1C] font-semibold text-sm disabled:opacity-60"
                 >
-                  {tr('submit')}
+                  {submitting ? tr('loading') : tr('submit')}
                 </button>
                 <button
                   type="button"
-                  onClick={() => setMode('login')}
+                  onClick={() => {
+                    setFieldErrors({});
+                    setMode('login');
+                  }}
                   className="w-full min-h-[36px] text-xs text-[#5E6B64] hover:underline"
                 >
                   {tr('backToLogin')}
                 </button>
               </form>
             ) : (
-              <form onSubmit={handleLogin} className="space-y-4">
+              <form noValidate onSubmit={handleLogin} className="space-y-4">
                 <div>
                   <h2 className="text-xl font-semibold leading-tight">
                     {portal === 'STUDENT'
@@ -747,8 +1016,8 @@ export const AuthView: React.FC = () => {
                               onClick={() => setIdentifier(tch.email)}
                               className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition-colors ${
                                 selected
-                                  ? 'border-[#087A50] bg-[#D6F545] text-[#1A1F1C]'
-                                  : 'border-black/10 dark:border-white/10 bg-white dark:bg-[#1D2722] text-[#5E6B64] dark:text-[#9BA8A1]'
+                                  ? 'border-[#087A50] bg-[#CFFF35] text-[#202938]'
+                                  : 'border-[#202938]/10 dark:border-white/10 bg-[#F7F9FC] dark:bg-[#0B1510] text-[#64716B] dark:text-[#89958E]'
                               }`}
                             >
                               {tch.label}
@@ -777,31 +1046,45 @@ export const AuthView: React.FC = () => {
 
                 <div>
                   <label htmlFor="login-id" className="block text-xs font-medium mb-1">
-                    {tr('usernameOrEmail')}
+                    {tr('usernameOrEmail')} *
                   </label>
                   <div className="relative">
                     <User className="w-4 h-4 text-[#5E6B64] absolute left-3.5 top-3 pointer-events-none" />
                     <input
                       id="login-id"
                       type="text"
-                      required
+                      autoComplete="username"
                       placeholder={portal === 'STUDENT' ? 'parent@anjalihouse.org' : 'admin@anjalihouse.org'}
                       value={identifier}
-                      onChange={(e) => setIdentifier(e.target.value)}
-                      className="w-full pl-10 pr-3.5 py-2.5 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#1D2722] text-sm"
+                      onChange={(e) => {
+                        setIdentifier(e.target.value);
+                        clearFieldError('identifier');
+                      }}
+                      aria-invalid={Boolean(fieldErrors.identifier)}
+                      className={`w-full pl-10 pr-3.5 py-2.5 rounded-2xl border bg-[#F7F9FC] dark:bg-[#0B1510] text-sm ${
+                        fieldErrors.identifier
+                          ? 'border-red-500 dark:border-red-400'
+                          : 'border-black/10 dark:border-white/10'
+                      }`}
                     />
                   </div>
+                  {fieldErrors.identifier && (
+                    <p className="mt-1 text-[11px] font-medium text-[#B93A25] dark:text-red-300">
+                      {fieldErrors.identifier}
+                    </p>
+                  )}
                 </div>
 
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label htmlFor="login-pass" className="block text-xs font-medium">
-                      {tr('password')}
+                      {tr('password')} *
                     </label>
                     <button
                       type="button"
                       onClick={() => {
                         setError('');
+                        setFieldErrors({});
                         setMode('forgot');
                       }}
                       className="text-xs text-[#087A50] dark:text-emerald-400 hover:underline font-medium"
@@ -814,10 +1097,18 @@ export const AuthView: React.FC = () => {
                     <input
                       id="login-pass"
                       type={showPass ? 'text' : 'password'}
-                      required
+                      autoComplete="current-password"
                       value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="w-full pl-10 pr-10 py-2.5 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#1D2722] text-sm"
+                      onChange={(e) => {
+                        setPassword(e.target.value);
+                        clearFieldError('password');
+                      }}
+                      aria-invalid={Boolean(fieldErrors.password)}
+                      className={`w-full pl-10 pr-10 py-2.5 rounded-2xl border bg-[#F7F9FC] dark:bg-[#0B1510] text-sm ${
+                        fieldErrors.password
+                          ? 'border-red-500 dark:border-red-400'
+                          : 'border-black/10 dark:border-white/10'
+                      }`}
                     />
                     <button
                       type="button"
@@ -828,6 +1119,11 @@ export const AuthView: React.FC = () => {
                       {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
                   </div>
+                  {fieldErrors.password && (
+                    <p className="mt-1 text-[11px] font-medium text-[#B93A25] dark:text-red-300">
+                      {fieldErrors.password}
+                    </p>
+                  )}
                 </div>
 
                 <button
@@ -836,7 +1132,28 @@ export const AuthView: React.FC = () => {
                   className="w-full min-h-[44px] px-5 rounded-full bg-[#1A1F1C] dark:bg-white text-white dark:text-[#1A1F1C] font-semibold text-sm transition-opacity hover:opacity-90 disabled:opacity-60 flex items-center justify-center gap-2"
                 >
                   <Lock className="w-4 h-4" />
-                  <span>{submitting ? '...' : tr('login')}</span>
+                  <span>{submitting ? tr('loading') : tr('login')}</span>
+                </button>
+
+                <div className="flex items-center gap-3">
+                  <div className="h-px flex-1 bg-black/10 dark:bg-white/10" />
+                  <span className="text-[11px] font-medium text-[#5E6B64] dark:text-[#9BA8A1] uppercase">{tr('orDivider')}</span>
+                  <div className="h-px flex-1 bg-black/10 dark:bg-white/10" />
+                </div>
+
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={handleGoogleSignIn}
+                  className="w-full min-h-[44px] px-5 rounded-full border border-black/10 dark:border-white/15 bg-white dark:bg-[#1D2722] text-[#1A1F1C] dark:text-[#F1F5F2] font-semibold text-sm transition-colors hover:bg-black/5 dark:hover:bg-white/5 disabled:opacity-60 flex items-center justify-center gap-2.5"
+                >
+                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+                    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+                    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
+                    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
+                  </svg>
+                  <span>{tr('googleSignIn')}</span>
                 </button>
 
                 <div className="flex flex-col items-center gap-1.5 pt-1">

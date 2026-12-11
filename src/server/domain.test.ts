@@ -567,6 +567,21 @@ test('HTTP API auth lifecycle, RBAC enforcement, student creation, and calendar 
       body: JSON.stringify({ identifier: 'lockout-check@anjalihouse.org', password: 'WrongPassword1' }),
     });
     assert.equal(lockedRes.status, 429);
+
+    // 12. Firebase ID token auth rejects missing or malformed tokens
+    const fbMissingRes = await fetch(`${baseUrl}/auth/firebase`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    assert.equal(fbMissingRes.status, 400);
+
+    const fbInvalidRes = await fetch(`${baseUrl}/auth/firebase`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idToken: 'not.a.valid-token' }),
+    });
+    assert.equal(fbInvalidRes.status, 401);
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
